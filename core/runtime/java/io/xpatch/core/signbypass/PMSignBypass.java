@@ -154,7 +154,7 @@ public class PMSignBypass {
         });
         try {
             XMethod.obj(XField.clz((Class<?>) PackageManager.class).name("sPackageInfoCache").get()).name("clear").invoke(new Object[0]);
-        } catch (Throwable unused) {
+        } catch (Throwable ignored) {
         }
         try {
             ((Map) XField.clz((Class<?>) Parcel.class).name("mCreators").get()).clear();
@@ -163,8 +163,8 @@ public class PMSignBypass {
         }
         try {
             ((Map) XField.clz((Class<?>) Parcel.class).name("sPairedCreators").get()).clear();
-        } catch (Throwable th2) {
-            XpHook.log0(TAG, "清理 Parcel.sPairedCreators 失败：" + Log.getStackTraceString(th2));
+        } catch (Throwable error2) {
+            XpHook.log0(TAG, "清理 Parcel.sPairedCreators 失败：" + Log.getStackTraceString(error2));
         }
         XpHook.doHook(XMethod.clz("android.content.pm.PackageParser").ignoreParam().name("generatePackageInfo").get(), 0, new XpHook.XpCallback() {
             @Override
@@ -357,7 +357,7 @@ public class PMSignBypass {
     private static byte[] sha256(byte[] bArr) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(bArr);
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
             return null;
         }
     }

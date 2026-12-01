@@ -68,7 +68,7 @@ public class XMethod {
         public Method getNoException() {
             try {
                 return get();
-            } catch (NoSuchMethodException unused) {
+            } catch (NoSuchMethodException ignored) {
                 return null;
             }
         }
@@ -77,12 +77,12 @@ public class XMethod {
             Class<?> cls;
             XMethodFilter xMethodFilter;
             Object obj;
-            Class<?> cls2 = this.clz;
-            if (cls2 == null && (obj = this.obj) != null) {
-                cls2 = obj.getClass();
+            Class<?> targetType = this.clz;
+            if (targetType == null && (obj = this.obj) != null) {
+                targetType = obj.getClass();
             }
-            Objects.requireNonNull(cls2, "find method class can't be null (name = " + this.name + ", ret = " + this.retType + ", params = " + this.paramTypes);
-            for (Class<?> superclass = cls2; superclass != null; superclass = superclass.getSuperclass()) {
+            Objects.requireNonNull(targetType, "find method class can't be null (name = " + this.name + ", ret = " + this.retType + ", params = " + this.paramTypes);
+            for (Class<?> superclass = targetType; superclass != null; superclass = superclass.getSuperclass()) {
                 for (Method method : superclass.getDeclaredMethods()) {
                     String name = method.getName();
                     Class<?> returnType = method.getReturnType();
@@ -121,7 +121,7 @@ public class XMethod {
                     break;
                 }
             }
-            throw new NoSuchMethodException("No such method(name=" + this.name + ",ret=" + this.retType + ",params=" + this.paramTypes + ") found in class " + cls2);
+            throw new NoSuchMethodException("No such method(name=" + this.name + ",ret=" + this.retType + ",params=" + this.paramTypes + ") found in class " + targetType);
         }
 
         public XMethodBuilder name(String str) {
@@ -168,13 +168,13 @@ public class XMethod {
         }
     }
 
-    public static Method[] getAllMethod(String str, String str2) {
+    public static Method[] getAllMethod(String str, String second) {
         Class clsLoadEx = XClass.loadEx(str);
-        ArrayList arrayList = new ArrayList();
+        ArrayList<Method> arrayList = new ArrayList<>();
         while (true) {
             if (clsLoadEx != null) {
                 for (Method method : clsLoadEx.getDeclaredMethods()) {
-                    if (method.getName().equals(str2)) {
+                    if (method.getName().equals(second)) {
                         arrayList.add(method);
                     }
                 }
@@ -185,8 +185,8 @@ public class XMethod {
         }
     }
 
-    public static Filter_Param ParamFilter(int i, int i2, Class<?> cls) {
-        return new Filter_Param(i, i2, cls);
+    public static Filter_Param ParamFilter(int i, int index2, Class<?> cls) {
+        return new Filter_Param(i, index2, cls);
     }
 
     private static class Filter_Param implements XMethodFilter {
@@ -194,9 +194,9 @@ public class XMethod {
         private final int count;
         private final int pos;
 
-        public Filter_Param(int i, int i2, Class<?> cls) {
+        public Filter_Param(int i, int index2, Class<?> cls) {
             this.count = i;
-            this.pos = i2;
+            this.pos = index2;
             this.clz = cls;
         }
 

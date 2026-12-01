@@ -64,21 +64,10 @@ Xposed 風格的模組：將模組入口注入目標應用，並在內核啟動�
 ## 建置
 
 ```powershell
-# 1. 建置管理器 APK：Gradle 從原始碼編譯兩個 ABI 的 hook_core.so，並產生 runtime.dex / file_provider.dex
-cd manager
 ./gradlew.bat :app:assembleRelease
-cd ..
-
-# 2. 注入並簽名（signApk 產出固定路徑 build-app/outputs/apk/signed/app-signed.apk）
-python ./tools/repack.py app-base.apk build-app/generated/xp-assets/xp/runtime.dex
-./gradlew.bat -p manager :app:signApk `
-    -Pxp.sign.input=build/app-repacked.apk `
-    -Pxp.sign.output=build/app-signed.apk `
-    -Pxp.sign.keystore=./release.p12 -Pxp.sign.alias=release -Pxp.sign.storePass=<口令>
 ```
 
-需要 Android SDK、JDK 17+ 與倉庫內建的 Gradle wrapper（9.7.1），無需預先安裝 Gradle。
-詳見 [`build.md`](build.md)。
+需要 Android SDK、JDK 17+ 與倉庫內建的 Gradle wrapper（9.7.1）。詳見 [`build.md`](build.md)。
 
 ## 參與貢獻
 

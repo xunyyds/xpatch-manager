@@ -126,7 +126,7 @@ class LocalStoreModuleProvider implements IModuleProvider {
     }
 
     private boolean refreshScopeArray(JSONArray jSONArray, boolean z) {
-        boolean z2 = false;
+        boolean flag2 = false;
         for (int i = 0; i < jSONArray.length(); i++) {
             JSONObject jSONObjectOptJSONObject = jSONArray.optJSONObject(i);
             if (jSONObjectOptJSONObject != null) {
@@ -145,15 +145,15 @@ class LocalStoreModuleProvider implements IModuleProvider {
                             if (jSONObjectOptJSONObject.has(alias)) {
                                 jSONObjectOptJSONObject.put(alias, strResolveLatestApkPath);
                             }
-                            z2 = true;
+                            flag2 = true;
                             XpHook.log0(TAG, "更新模块 apk 路径： " + strOptString + " -> " + strResolveLatestApkPath);
-                        } catch (Exception unused) {
+                        } catch (Exception ignored) {
                         }
                     }
                 }
             }
         }
-        return z2;
+        return flag2;
     }
 
     private String resolveLatestApkPath(String str) {
@@ -163,12 +163,12 @@ class LocalStoreModuleProvider implements IModuleProvider {
         try {
             PackageInfo packageInfo = this.context.getPackageManager().getPackageInfo(str, 0);
             if (packageInfo != null && packageInfo.applicationInfo != null) {
-                String str2 = packageInfo.applicationInfo.sourceDir;
-                if (!TextUtils.isEmpty(str2) && new File(str2).isFile()) {
-                    return str2;
+                String second = packageInfo.applicationInfo.sourceDir;
+                if (!TextUtils.isEmpty(second) && new File(second).isFile()) {
+                    return second;
                 }
             }
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
         }
         return null;
     }

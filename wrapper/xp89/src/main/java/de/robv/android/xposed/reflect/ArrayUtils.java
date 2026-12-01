@@ -3,8 +3,8 @@ package de.robv.android.xposed.reflect;
 import java.lang.reflect.Array;
 
 public class ArrayUtils {
-    public static boolean isSameLength(final Class<?>[] array1, final Class<?>[] array2) {
-        return getLength(array1) == getLength(array2);
+    public static boolean isSameLength(final Class<?>[] firstArray, final Class<?>[] secondArray) {
+        return getLength(firstArray) == getLength(secondArray);
     }
 
     public static int getLength(final Object array) {

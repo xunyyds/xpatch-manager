@@ -30,7 +30,7 @@ public class DataUtils {
             objectOutputStream.writeObject(obj);
             objectOutputStream.close();
             return gzipCompress(byteArrayOutputStream.toByteArray());
-        } catch (IOException unused) {
+        } catch (IOException ignored) {
             return new byte[0];
         }
     }
@@ -62,7 +62,7 @@ public class DataUtils {
     public static Object bytesToObject(byte[] bArr) {
         try {
             return new ObjectInputStream(new ByteArrayInputStream(gzipUncompress(bArr))).readObject();
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
             return null;
         }
     }
@@ -113,12 +113,12 @@ public class DataUtils {
             bArr = new byte[length / 2];
         }
         int i = 0;
-        int i2 = 0;
+        int index2 = 0;
         while (i < length) {
-            int i3 = i + 2;
-            bArr[i2] = (byte) Integer.parseInt(str.substring(i, i3), 16);
-            i2++;
-            i = i3;
+            int index3 = i + 2;
+            bArr[index2] = (byte) Integer.parseInt(str.substring(i, index3), 16);
+            index2++;
+            i = index3;
         }
         return bArr;
     }
@@ -254,30 +254,30 @@ public class DataUtils {
     }
 
     public static String convertMillisecondsToTime(long j) {
-        long j2 = j / 1000;
-        return String.format("%02d:%02d.%03d", Long.valueOf(j2 / 60), Long.valueOf(j2 % 60), Long.valueOf(j % 1000));
+        long offset2 = j / 1000;
+        return String.format("%02d:%02d.%03d", Long.valueOf(offset2 / 60), Long.valueOf(offset2 % 60), Long.valueOf(j % 1000));
     }
 
     public static String convertSecondToString(long j) {
         StringBuilder sb = new StringBuilder();
-        long j2 = j / 86400;
-        long j3 = (j % 86400) / 3600;
-        long j4 = (j % 3600) / 60;
-        long j5 = j % 60;
-        if (j2 > 0) {
-            sb.append(j2);
+        long offset2 = j / 86400;
+        long offset3 = (j % 86400) / 3600;
+        long offset4 = (j % 3600) / 60;
+        long offset5 = j % 60;
+        if (offset2 > 0) {
+            sb.append(offset2);
             sb.append("天");
         }
-        if (j3 > 0) {
-            sb.append(j3);
+        if (offset3 > 0) {
+            sb.append(offset3);
             sb.append("小时");
         }
-        if (j4 > 0) {
-            sb.append(j4);
+        if (offset4 > 0) {
+            sb.append(offset4);
             sb.append("分钟");
         }
-        if (j5 > 0) {
-            sb.append(j5);
+        if (offset5 > 0) {
+            sb.append(offset5);
             sb.append("秒");
         }
         return sb.toString();

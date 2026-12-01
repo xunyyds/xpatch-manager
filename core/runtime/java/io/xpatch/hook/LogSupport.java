@@ -58,14 +58,14 @@ public class LogSupport {
         writeLine(null, str);
     }
 
-    public static synchronized void writeLine(String str, String str2) {
-        if (str2 == null) {
+    public static synchronized void writeLine(String str, String second) {
+        if (second == null) {
             return;
         }
         byte[] bytes;
         try {
             bytes = (format.format(Long.valueOf(System.currentTimeMillis()))
-                    + " " + processTag() + " " + str2 + "\n").getBytes("UTF-8");
+                    + " " + processTag() + " " + second + "\n").getBytes("UTF-8");
         } catch (Throwable th) {
             reportFailure("日志编码失败", th);
             return;

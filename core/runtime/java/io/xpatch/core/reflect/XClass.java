@@ -9,7 +9,7 @@ public class XClass {
         Class<?> clsLoadClass;
         try {
             clsLoadClass = AppEnv.appClassLoader.loadClass(str);
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
             clsLoadClass = null;
         }
         return clsLoadClass == null ? Class.forName(str) : clsLoadClass;
@@ -18,7 +18,7 @@ public class XClass {
     public static Class loadEx(String str) {
         try {
             return load(str);
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
             return null;
         }
     }
@@ -74,11 +74,11 @@ public class XClass {
         return (T) getInit(cls, clsArr).newInstance(objArr);
     }
 
-    public static boolean checkClass(Class<?> cls, Class<?> cls2) {
-        if (cls == null || cls2 == null || cls.equals(cls2) || cls.isAssignableFrom(hasType(cls2))) {
+    public static boolean checkClass(Class<?> cls, Class<?> targetType) {
+        if (cls == null || targetType == null || cls.equals(targetType) || cls.isAssignableFrom(hasType(targetType))) {
             return true;
         }
-        return cls.isAssignableFrom(cls2);
+        return cls.isAssignableFrom(targetType);
     }
 
     private static Class<?> hasType(Class<?> cls) {
@@ -105,16 +105,16 @@ public class XClass {
                 return Double.TYPE;
             }
             return cls.equals(Character.class) ? Character.TYPE : cls;
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
             return null;
         }
     }
 
     public static <T> T newInstanceByRandomParam(Class<?> cls, Object... objArr) throws Exception {
         Constructor<?> constructor = null;
-        for (Constructor<?> constructor2 : cls.getDeclaredConstructors()) {
-            if (constructor2.getParameterCount() >= objArr.length) {
-                constructor = constructor2;
+        for (Constructor<?> ctor2 : cls.getDeclaredConstructors()) {
+            if (ctor2.getParameterCount() >= objArr.length) {
+                constructor = ctor2;
             }
         }
         if (constructor != null) {

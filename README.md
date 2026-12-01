@@ -86,30 +86,14 @@ XPatch/
 └── README.md          # 仓库入口
 ```
 
-仓库根只保留 `README.md`（GitHub 首页入口）与协议/配置，其余文档统一在 `docs/`。依赖（LSPlant、Dobby）以源码内置在
-`hook/native-core/third_party/`，由 CMake 一并构建。工具链（JDK / Gradle home / Android SDK / Rust）
-统一装在共享根 `D:\dev`，全项目复用，不进仓库。
-
 ## 🛠 构建
 
 ```powershell
-# 1. 构建管理器 APK：Gradle 从源码编译两个 ABI 的 hook_core.so，并生成 runtime.dex / file_provider.dex
 ./gradlew.bat :app:assembleRelease
-cd ..
-
-# 2. 注入并签名（signApk 产出固定路径 build-app/outputs/apk/signed/app-signed.apk）
-python ./tools/repack.py app-base.apk build-app/generated/xp-assets/xp/runtime.dex
-./gradlew.bat :app:signApk `
-    -Pxp.sign.input=build/app-repacked.apk `
-    -Pxp.sign.output=build/app-signed.apk `
-    -Pxp.sign.keystore=./release.p12 -Pxp.sign.alias=release -Pxp.sign.storePass=<口令>
 ```
 
-依赖 Android SDK、NDK、CMake/Ninja、Rust 工具链（含 `cargo-ndk` 与 android target）与 JDK 17+；
-Gradle 由仓库内 wrapper 提供（固定 9.7.1），无需预装；
-`assembleRelease` 会依次跑 `cargoCrashCore*` → `cmakeHookCore*` → `stageHookCoreAssets`，最后由
-`:app:checkReleaseAssets` 校验 `.so` 与源码产物一致，不一致即失败。原生内核的任务链、工具链解析与
-基线哈希见 [`docs/native-core-README.md`](docs/native-core-README.md)，完整流程见 [`docs/build.md`](docs/build.md)。
+需要 Android SDK、NDK、CMake/Ninja、Rust 工具链（含 `cargo-ndk` 与 android target）与 JDK 17+。
+Gradle 用仓库自带 wrapper（9.7.1）。完整流程见 [`docs/build.md`](docs/build.md)。
 
 ## 🤝 参与贡献
 

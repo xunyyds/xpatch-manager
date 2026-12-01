@@ -93,13 +93,13 @@ public abstract class XpHook {
         return (str == null || str.trim().isEmpty()) ? FRAMEWORK_LOG_MODULE : str.trim();
     }
 
-    public static void log0(String str, String str2) {
-        logModule0(null, str, str2);
+    public static void log0(String str, String second) {
+        logModule0(null, str, second);
     }
 
-    public static void logModule0(String str, String str2, String str3) {
-        Log.i("XPatch", "XPatch 日志：" + str2 + " -> " + str3);
-        LogSupport.writeLine(normalizeLogModulePackage(str), str2 + " -> " + str3);
+    public static void logModule0(String str, String second, String third) {
+        Log.i("XPatch", "XPatch 日志：" + second + " -> " + third);
+        LogSupport.writeLine(normalizeLogModulePackage(str), second + " -> " + third);
     }
 
     public static abstract class XpParam {

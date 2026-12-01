@@ -62,7 +62,7 @@ public final class InvokeHelper {
                 return null;
             }
             return lookupCreatePrivateLookup.unreflectSpecial(method, method.getDeclaringClass()).bindTo(obj);
-        } catch (ReflectiveOperationException | SecurityException | UnsupportedOperationException unused) {
+        } catch (ReflectiveOperationException | SecurityException | UnsupportedOperationException ignored) {
             return null;
         }
     }

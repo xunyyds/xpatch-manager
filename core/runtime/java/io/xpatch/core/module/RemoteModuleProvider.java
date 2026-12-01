@@ -32,7 +32,7 @@ public class RemoteModuleProvider implements IModuleProvider {
     }
 
     public static List<RemoteModule> parseModules(String str) throws JSONException {
-        ArrayList arrayList = new ArrayList();
+        ArrayList<RemoteModule> arrayList = new ArrayList<>();
         if (TextUtils.isEmpty(str)) {
             return arrayList;
         }

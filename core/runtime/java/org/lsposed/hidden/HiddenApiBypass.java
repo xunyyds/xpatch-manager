@@ -15,7 +15,6 @@ import java.util.List;
 import sun.misc.Unsafe;
 
 public final class HiddenApiBypass {
-    static final boolean $assertionsDisabled = false;
     private static final String TAG = "HiddenApiBypass";
     private static final long artFieldBias;
     private static final long artFieldSize;
@@ -45,7 +44,7 @@ public final class HiddenApiBypass {
             try {
                 jObjectFieldOffset = unsafe2.objectFieldOffset(clsLoadClass3.getDeclaredField("fields"));
                 jObjectFieldOffset2 = jObjectFieldOffset;
-            } catch (NoSuchFieldException unused) {
+            } catch (NoSuchFieldException ignored) {
                 Unsafe unsafe3 = unsafe;
                 jObjectFieldOffset = unsafe3.objectFieldOffset(clsLoadClass3.getDeclaredField("iFields"));
                 jObjectFieldOffset2 = unsafe3.objectFieldOffset(clsLoadClass3.getDeclaredField("sFields"));
@@ -62,23 +61,23 @@ public final class HiddenApiBypass {
             MethodHandle methodHandleUnreflect = MethodHandles.lookup().unreflect(declaredMethod);
             MethodHandle methodHandleUnreflect2 = MethodHandles.lookup().unreflect(declaredMethod2);
             long j = artOffset;
-            long j2 = unsafe4.getLong(methodHandleUnreflect, j);
-            long j3 = unsafe4.getLong(methodHandleUnreflect2, j);
-            long j4 = unsafe4.getLong(Helper.NeverCall.class, jObjectFieldOffset3);
-            long j5 = j3 - j2;
-            artMethodSize = j5;
-            artMethodBias = (j2 - j4) - j5;
+            long offset2 = unsafe4.getLong(methodHandleUnreflect, j);
+            long offset3 = unsafe4.getLong(methodHandleUnreflect2, j);
+            long offset4 = unsafe4.getLong(Helper.NeverCall.class, jObjectFieldOffset3);
+            long offset5 = offset3 - offset2;
+            artMethodSize = offset5;
+            artMethodBias = (offset2 - offset4) - offset5;
             Field declaredField = Helper.NeverCall.class.getDeclaredField("i");
             Field declaredField2 = Helper.NeverCall.class.getDeclaredField("j");
             declaredField.setAccessible(true);
             declaredField2.setAccessible(true);
             MethodHandle methodHandleUnreflectGetter = MethodHandles.lookup().unreflectGetter(declaredField);
             MethodHandle methodHandleUnreflectGetter2 = MethodHandles.lookup().unreflectGetter(declaredField2);
-            long j6 = unsafe4.getLong(methodHandleUnreflectGetter, j);
-            long j7 = unsafe4.getLong(methodHandleUnreflectGetter2, j);
-            long j8 = unsafe4.getLong(Helper.NeverCall.class, jObjectFieldOffset);
-            artFieldSize = j7 - j6;
-            artFieldBias = j6 - j8;
+            long offset6 = unsafe4.getLong(methodHandleUnreflectGetter, j);
+            long offset7 = unsafe4.getLong(methodHandleUnreflectGetter2, j);
+            long offset8 = unsafe4.getLong(Helper.NeverCall.class, jObjectFieldOffset);
+            artFieldSize = offset7 - offset6;
+            artFieldBias = offset6 - offset8;
         } catch (ReflectiveOperationException e) {
             Log.e(TAG, "Initialize error", e);
             throw new ExceptionInInitializerError(e);
@@ -95,13 +94,13 @@ public final class HiddenApiBypass {
             throw new NoSuchMethodException("Cannot find matching constructor");
         }
         int i = unsafe2.getInt(j);
-        for (int i2 = 0; i2 < i; i2++) {
-            long j2 = (((long) i2) * artMethodSize) + j + artMethodBias;
+        for (int index2 = 0; index2 < i; index2++) {
+            long offset2 = (((long) index2) * artMethodSize) + j + artMethodBias;
             Unsafe unsafe3 = unsafe;
-            long j3 = methodOffset;
-            unsafe3.putLong(declaredMethod, j3, j2);
+            long offset3 = methodOffset;
+            unsafe3.putLong(declaredMethod, offset3, offset2);
             if ("<init>".equals(declaredMethod.getName())) {
-                unsafe3.putLong(declaredConstructor, j3, j2);
+                unsafe3.putLong(declaredConstructor, offset3, offset2);
                 unsafe3.putObject(declaredConstructor, classOffset, cls);
                 if (Helper.checkArgsForInvokeMethod(declaredConstructor.getParameterTypes(), objArr)) {
                     return declaredConstructor.newInstance(objArr);
@@ -123,8 +122,8 @@ public final class HiddenApiBypass {
             throw new NoSuchMethodException("Cannot find matching method");
         }
         int i = unsafe2.getInt(j);
-        for (int i2 = 0; i2 < i; i2++) {
-            unsafe.putLong(declaredMethod, methodOffset, (((long) i2) * artMethodSize) + j + artMethodBias);
+        for (int index2 = 0; index2 < i; index2++) {
+            unsafe.putLong(declaredMethod, methodOffset, (((long) index2) * artMethodSize) + j + artMethodBias);
             if (str.equals(declaredMethod.getName()) && Helper.checkArgsForInvokeMethod(declaredMethod.getParameterTypes(), objArr)) {
                 return declaredMethod.invoke(obj, objArr);
             }
@@ -147,12 +146,12 @@ public final class HiddenApiBypass {
             }
             int i = unsafe2.getInt(j);
             ArrayList arrayList = new ArrayList(i);
-            for (int i2 = 0; i2 < i; i2++) {
-                unsafe.putLong(methodHandleUnreflect, artOffset, (((long) i2) * artMethodSize) + j + artMethodBias);
+            for (int index2 = 0; index2 < i; index2++) {
+                unsafe.putLong(methodHandleUnreflect, artOffset, (((long) index2) * artMethodSize) + j + artMethodBias);
                 arrayList.add((Executable) MethodHandles.reflectAs(Executable.class, methodHandleUnreflect));
             }
             return arrayList;
-        } catch (IllegalAccessException | NoSuchMethodException unused) {
+        } catch (IllegalAccessException | NoSuchMethodException ignored) {
             return Collections.emptyList();
         }
     }
@@ -206,15 +205,15 @@ public final class HiddenApiBypass {
             }
             int i = unsafe2.getInt(j);
             ArrayList arrayList = new ArrayList(i);
-            for (int i2 = 0; i2 < i; i2++) {
-                unsafe.putLong(methodHandleUnreflectGetter, artOffset, (((long) i2) * artFieldSize) + j + artFieldBias);
+            for (int index2 = 0; index2 < i; index2++) {
+                unsafe.putLong(methodHandleUnreflectGetter, artOffset, (((long) index2) * artFieldSize) + j + artFieldBias);
                 Field field = (Field) MethodHandles.reflectAs(Field.class, methodHandleUnreflectGetter);
                 if (!Modifier.isStatic(field.getModifiers())) {
                     arrayList.add(field);
                 }
             }
             return arrayList;
-        } catch (IllegalAccessException | NoSuchFieldException unused) {
+        } catch (IllegalAccessException | NoSuchFieldException ignored) {
             return Collections.emptyList();
         }
     }
@@ -234,15 +233,15 @@ public final class HiddenApiBypass {
             }
             int i = unsafe2.getInt(j);
             ArrayList arrayList = new ArrayList(i);
-            for (int i2 = 0; i2 < i; i2++) {
-                unsafe.putLong(methodHandleUnreflectGetter, artOffset, (((long) i2) * artFieldSize) + j + artFieldBias);
+            for (int index2 = 0; index2 < i; index2++) {
+                unsafe.putLong(methodHandleUnreflectGetter, artOffset, (((long) index2) * artFieldSize) + j + artFieldBias);
                 Field field = (Field) MethodHandles.reflectAs(Field.class, methodHandleUnreflectGetter);
                 if (Modifier.isStatic(field.getModifiers())) {
                     arrayList.add(field);
                 }
             }
             return arrayList;
-        } catch (IllegalAccessException | NoSuchFieldException unused) {
+        } catch (IllegalAccessException | NoSuchFieldException ignored) {
             return Collections.emptyList();
         }
     }

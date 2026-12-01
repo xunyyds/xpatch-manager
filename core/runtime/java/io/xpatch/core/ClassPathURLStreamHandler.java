@@ -123,7 +123,7 @@ final class ClassPathURLStreamHandler extends Handler {
             try {
                 connect();
                 return (int) getJarEntry().getSize();
-            } catch (IOException unused) {
+            } catch (IOException ignored) {
                 return -1;
             }
         }

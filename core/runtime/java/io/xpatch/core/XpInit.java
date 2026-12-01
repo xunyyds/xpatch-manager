@@ -597,20 +597,20 @@ public class XpInit {
             }
             constructor.setAccessible(true);
             DexFile dexFile = (DexFile) constructor.newInstance(byteBufferArr, AppEnv.appClassLoader, null);
-            Constructor<?> constructor2 = Class.forName("dalvik.system.DexPathList$Element").getConstructor(DexFile.class);
-            constructor2.setAccessible(true);
-            Object objNewInstance = constructor2.newInstance(dexFile);
+            Constructor<?> ctor2 = Class.forName("dalvik.system.DexPathList$Element").getConstructor(DexFile.class);
+            ctor2.setAccessible(true);
+            Object objNewInstance = ctor2.newInstance(dexFile);
             Field fieldFindObjectField = findObjectField(BaseDexClassLoader.class, "pathList");
             fieldFindObjectField.setAccessible(true);
             Object obj = fieldFindObjectField.get(AppEnv.appClassLoader);
             Field fieldFindObjectField2 = findObjectField(Class.forName("dalvik.system.DexPathList"), "dexElements");
             fieldFindObjectField2.setAccessible(true);
-            Object obj2 = fieldFindObjectField2.get(obj);
-            Object objNewInstance2 = Array.newInstance(Class.forName("dalvik.system.DexPathList$Element"), Array.getLength(obj2) + 1);
-            for (int i2 = 0; i2 < Array.getLength(obj2); i2++) {
-                Array.set(objNewInstance2, i2, Array.get(obj2, i2));
+            Object target = fieldFindObjectField2.get(obj);
+            Object objNewInstance2 = Array.newInstance(Class.forName("dalvik.system.DexPathList$Element"), Array.getLength(target) + 1);
+            for (int index2 = 0; index2 < Array.getLength(target); index2++) {
+                Array.set(objNewInstance2, index2, Array.get(target, index2));
             }
-            Array.set(objNewInstance2, Array.getLength(obj2), objNewInstance);
+            Array.set(objNewInstance2, Array.getLength(target), objNewInstance);
             fieldFindObjectField2.set(obj, objNewInstance2);
         }
     }
@@ -631,7 +631,7 @@ public class XpInit {
         Field packageInfoField = findObjectField(
                 Class.forName("android.app.ActivityThread$ActivityClientRecord"), "packageInfo");
         packageInfoField.setAccessible(true);
-        ArrayMap activities = (ArrayMap) getObjectField(activityThread, "mActivities");
+        ArrayMap<Object, Object> activities = (ArrayMap<Object, Object>) getObjectField(activityThread, "mActivities");
         Map packages = (Map) getObjectField(activityThread, "mPackages");
         final String previousSourceDir = selfApplicationInfo.sourceDir;
         final String previousPublicSourceDir = selfApplicationInfo.publicSourceDir;
@@ -680,10 +680,16 @@ public class XpInit {
         final LoadedApk targetLoadedApk = loadedApk2;
         boolean switched = false;
         try {
-            activities.forEach(new BiConsumer() {
+            activities.forEach(new BiConsumer<Object, Object>() {
                 @Override
-                public final void accept(Object obj2, Object obj3) {
-                    XpInit.lambda$initClassLoaderInject$0(packageInfoField, targetLoadedApk, obj2, obj3);
+                public void accept(Object key, Object activityClientRecord) {
+                    if (activityClientRecord != null) {
+                        try {
+                            packageInfoField.set(activityClientRecord, targetLoadedApk);
+                        } catch (IllegalAccessException e) {
+                            throw new RuntimeException(e);
+                        }
+                    }
                 }
             });
             if (loadedApk != null) {
@@ -719,16 +725,6 @@ public class XpInit {
         }
     }
 
-    static void lambda$initClassLoaderInject$0(Field field, LoadedApk loadedApk2, Object obj, Object obj2) {
-        if (obj2 != null) {
-            try {
-                field.set(obj2, loadedApk2);
-            } catch (IllegalAccessException e) {
-                throw new RuntimeException(e);
-            }
-        }
-    }
-
     private static void createAppContext() {
         if (AppEnv.appContext != null) {
             return;
@@ -741,20 +737,20 @@ public class XpInit {
             Object obj = fieldFindObjectField.get(objInvoke);
             Field fieldFindObjectField2 = findObjectField(obj.getClass(), "info");
             fieldFindObjectField2.setAccessible(true);
-            Object obj2 = fieldFindObjectField2.get(obj);
+            Object target = fieldFindObjectField2.get(obj);
             Method declaredMethod = HiddenApiBypass.getDeclaredMethod(Class.forName("android.app.ContextImpl"), "createAppContext", cls, LoadedApk.class);
             declaredMethod.setAccessible(true);
-            AppEnv.appContext = (Context) declaredMethod.invoke(null, objInvoke, obj2);
+            AppEnv.appContext = (Context) declaredMethod.invoke(null, objInvoke, target);
         } catch (Exception e) {
             throw new ExceptionInInitializerError("XPatch 初始化失败!!!\n" + e);
         }
     }
 
-    private static void setFieldValue(Object obj, String str, Object obj2) {
+    private static void setFieldValue(Object obj, String str, Object target) {
         try {
             Field fieldFindObjectField = findObjectField(obj.getClass(), str);
             fieldFindObjectField.setAccessible(true);
-            fieldFindObjectField.set(obj, obj2);
+            fieldFindObjectField.set(obj, target);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -800,11 +796,11 @@ public class XpInit {
         return null;
     }
 
-    private static void switchField(Object obj, Object obj2, String str) {
+    private static void switchField(Object obj, Object target, String str) {
         try {
             Field fieldFindObjectField = findObjectField(obj.getClass(), str);
             fieldFindObjectField.setAccessible(true);
-            fieldFindObjectField.set(obj2, fieldFindObjectField.get(obj));
+            fieldFindObjectField.set(target, fieldFindObjectField.get(obj));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

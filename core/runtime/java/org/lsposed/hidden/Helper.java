@@ -5,7 +5,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class Helper {
-    static final Set<String> signaturePrefixes = new HashSet();
+    static final Set<String> signaturePrefixes = new HashSet<>();
 
     public static class AccessibleObject {
         private boolean override;

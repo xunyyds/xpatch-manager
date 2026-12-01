@@ -65,21 +65,10 @@ and rebuilds the module class loader.
 ## Build
 
 ```powershell
-# 1. Build the manager APK: Gradle compiles hook_core.so for both ABIs and generates runtime.dex / file_provider.dex
-cd manager
 ./gradlew.bat :app:assembleRelease
-cd ..
-
-# 2. Inject and sign (signApk writes the fixed path build-app/outputs/apk/signed/app-signed.apk)
-python ./tools/repack.py app-base.apk build-app/generated/xp-assets/xp/runtime.dex
-./gradlew.bat -p manager :app:signApk `
-    -Pxp.sign.input=build/app-repacked.apk `
-    -Pxp.sign.output=build/app-signed.apk `
-    -Pxp.sign.keystore=./release.p12 -Pxp.sign.alias=release -Pxp.sign.storePass=<password>
 ```
 
-Requires Android SDK, JDK 17+ and the bundled Gradle wrapper (9.7.1); a preinstalled Gradle is not
-needed. See [`build.md`](build.md) for details.
+Requires Android SDK, JDK 17+ and the bundled Gradle wrapper (9.7.1). See [`build.md`](build.md) for details.
 
 ## Contributing
 

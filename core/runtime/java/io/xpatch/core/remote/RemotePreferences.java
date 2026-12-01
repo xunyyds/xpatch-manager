@@ -19,67 +19,67 @@ final class RemotePreferences implements SharedPreferences {
     private final CopyOnWriteArraySet<SharedPreferences.OnSharedPreferenceChangeListener> listeners = new CopyOnWriteArraySet<>();
     private final String modulePackageName;
 
-    RemotePreferences(Context context, String str, String str2) {
+    RemotePreferences(Context context, String str, String second) {
         this.context = context;
         this.modulePackageName = str;
-        this.group = str2;
+        this.group = second;
     }
 
     private Map<String, Object> getSnapshot() {
         Bundle bundleRequestRemotePreferences = RemoteAccessBridge.requestRemotePreferences(this.context, this.modulePackageName, this.group);
         if (bundleRequestRemotePreferences == null) {
-            return new LinkedHashMap();
+            return new LinkedHashMap<>();
         }
         Serializable serializable = bundleRequestRemotePreferences.getSerializable("map");
         if (serializable instanceof Map) {
-            LinkedHashMap linkedHashMap = new LinkedHashMap();
-            for (Object entryObj : ((Map) serializable).entrySet()) {
-                Map.Entry entry = (Map.Entry) entryObj;
+            LinkedHashMap<String, Object> result = new LinkedHashMap<>();
+            for (Object entryObj : ((Map<?, ?>) serializable).entrySet()) {
+                Map.Entry<?, ?> entry = (Map.Entry<?, ?>) entryObj;
                 Object key = entry.getKey();
                 if (key instanceof String) {
-                    linkedHashMap.put((String) key, entry.getValue());
+                    result.put((String) key, entry.getValue());
                 }
             }
-            return linkedHashMap;
+            return result;
         }
         Bundle bundle = bundleRequestRemotePreferences.getBundle("bundle");
         if (bundle == null) {
-            return new LinkedHashMap();
+            return new LinkedHashMap<>();
         }
-        LinkedHashMap linkedHashMap2 = new LinkedHashMap();
+        LinkedHashMap<String, Object> values = new LinkedHashMap<>();
         for (String str : bundle.keySet()) {
-            linkedHashMap2.put(str, bundle.get(str));
+            values.put(str, bundle.get(str));
         }
-        return linkedHashMap2;
+        return values;
     }
 
     @Override
     public Map<String, ?> getAll() {
-        return new HashMap(getSnapshot());
+        return new HashMap<>(getSnapshot());
     }
 
     @Override
-    public String getString(String str, String str2) {
+    public String getString(String str, String second) {
         Object obj = getSnapshot().get(str);
-        return obj instanceof String ? (String) obj : str2;
+        return obj instanceof String ? (String) obj : second;
     }
 
     @Override
     public Set<String> getStringSet(String str, Set<String> set) {
         Object obj = getSnapshot().get(str);
         if (obj instanceof Set) {
-            HashSet hashSet = new HashSet();
-            Iterator it = ((Set) obj).iterator();
+            HashSet<String> result = new HashSet<>();
+            Iterator<?> it = ((Set<?>) obj).iterator();
             while (it.hasNext()) {
-                hashSet.add(String.valueOf(it.next()));
+                result.add(String.valueOf(it.next()));
             }
-            return hashSet;
+            return result;
         }
         if (obj instanceof Iterable) {
             set = new HashSet<>();
-            Iterator it2 = ((Iterable) obj).iterator();
-            while (it2.hasNext()) {
-                set.add(String.valueOf(it2.next()));
+            Iterator<?> it = ((Iterable<?>) obj).iterator();
+            while (it.hasNext()) {
+                set.add(String.valueOf(it.next()));
             }
         }
         return set;
@@ -144,8 +144,8 @@ final class RemotePreferences implements SharedPreferences {
         }
 
         @Override
-        public SharedPreferences.Editor putString(String str, String str2) {
-            this.putBundle.putString(str, str2);
+        public SharedPreferences.Editor putString(String str, String second) {
+            this.putBundle.putString(str, second);
             return this;
         }
 

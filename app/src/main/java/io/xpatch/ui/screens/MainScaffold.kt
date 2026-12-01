@@ -2923,10 +2923,8 @@ fun MainScaffold(
             },
             onInstall = {
                 val outcome = result ?: return@PatchProgressDialog
-                if (users.size > 1) {
-                    pendingInstallUsers = outcome.installUsers.ifEmpty {
-                        setOf(UserDirectory.currentUserId())
-                    }
+                if (users.size > 1 && outcome.installUsers.isEmpty()) {
+                    pendingInstallUsers = setOf(UserDirectory.currentUserId())
                     result = null
                     patchLog.clear()
                     token++

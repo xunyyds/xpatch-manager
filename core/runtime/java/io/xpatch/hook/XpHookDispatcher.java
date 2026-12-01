@@ -15,25 +15,21 @@ public class XpHookDispatcher {
         public int priority;
     }
 
-    static ArrayList lambda$sortAndAdd$0(Member member) {
-        return new ArrayList();
-    }
-
     public static void sortAndAdd(Member member, DispatchParam dispatchParam) {
-        ArrayList<DispatchParam> arrayListComputeIfAbsent = dispatchMap.computeIfAbsent(member, new Function() {
+        ArrayList<DispatchParam> list = dispatchMap.computeIfAbsent(member, new Function<Member, ArrayList<DispatchParam>>() {
             @Override
-            public final Object apply(Object obj) {
-                return XpHookDispatcher.lambda$sortAndAdd$0((Member) obj);
+            public ArrayList<DispatchParam> apply(Member key) {
+                return new ArrayList<>();
             }
         });
-        synchronized (arrayListComputeIfAbsent) {
-            for (int i = 0; i < arrayListComputeIfAbsent.size(); i++) {
-                if (arrayListComputeIfAbsent.get(i).priority < dispatchParam.priority) {
-                    arrayListComputeIfAbsent.add(i, dispatchParam);
+        synchronized (list) {
+            for (int i = 0; i < list.size(); i++) {
+                if (list.get(i).priority < dispatchParam.priority) {
+                    list.add(i, dispatchParam);
                     return;
                 }
             }
-            arrayListComputeIfAbsent.add(dispatchParam);
+            list.add(dispatchParam);
         }
     }
 
@@ -51,7 +47,7 @@ public class XpHookDispatcher {
         if (arrayList == null) {
             return XpHook.invoke0(member, obj, objArr);
         }
-        ArrayList arrayList2 = new ArrayList();
+        ArrayList<DispatchParam> arrayList2 = new ArrayList<>();
         synchronized (arrayList) {
             for (DispatchParam dispatchParam : arrayList) {
                 if (dispatchParam.priority <= i) {
@@ -76,11 +72,11 @@ public class XpHookDispatcher {
     }
 
     public static void dispatch(XpHook.XpParam xpParam) throws Throwable {
-        ArrayList arrayList;
+        ArrayList<DispatchParam> arrayList;
         ArrayList<DispatchParam> arrayList2 = dispatchMap.get(xpParam.target);
         if (arrayList2 != null) {
             synchronized (arrayList2) {
-                arrayList = new ArrayList(arrayList2);
+                arrayList = new ArrayList<>(arrayList2);
             }
             dispatchInternal(xpParam, arrayList, 0);
         }

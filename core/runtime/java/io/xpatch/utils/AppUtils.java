@@ -17,8 +17,8 @@ public class AppUtils {
             } catch (Throwable th) {
                 try {
                     bufferedReader.close();
-                } catch (Throwable th2) {
-                    th.addSuppressed(th2);
+                } catch (Throwable error2) {
+                    th.addSuppressed(error2);
                 }
                 throw th;
             }

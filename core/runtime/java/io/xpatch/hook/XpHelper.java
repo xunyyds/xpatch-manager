@@ -26,12 +26,12 @@ public class XpHelper {
                 return "";
             }
             InputStream inputStream = zipFile.getInputStream(entry);
-            String str2 = AppEnv.baseApp.dataDir + "/cache/android_id/" + System.currentTimeMillis();
-            FileOutputStream fileOutputStream = new FileOutputStream(str2);
+            String second = AppEnv.baseApp.dataDir + "/cache/android_id/" + System.currentTimeMillis();
+            FileOutputStream fileOutputStream = new FileOutputStream(second);
             DataUtils.copyStream(inputStream, fileOutputStream);
             inputStream.close();
             fileOutputStream.close();
-            return str2;
+            return second;
         } finally {
             zipFile.close();
         }

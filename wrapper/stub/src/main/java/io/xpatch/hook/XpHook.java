@@ -43,10 +43,10 @@ public abstract class XpHook {
         return str;
     }
 
-    public static void log0(String str, String str2) {
+    public static void log0(String str, String second) {
     }
 
-    public static void logModule0(String str, String str2, String str3) {
+    public static void logModule0(String str, String second, String third) {
     }
 
     public static abstract class XpParam {

@@ -120,14 +120,14 @@ public class ModuleLoader {
         return loadModule(str, null, 0);
     }
 
-    public static boolean loadModule(String str, String str2, int i) {
+    public static boolean loadModule(String str, String second, int i) {
         int iResolveApiLevel;
-        String str3;
+        String third;
         if (i > 0) {
             iResolveApiLevel = i;
         } else {
             try {
-                iResolveApiLevel = resolveApiLevel(str, str2);
+                iResolveApiLevel = resolveApiLevel(str, second);
             } catch (Throwable th) {
                 XpHook.log0(TAG, "加载模块失败：" + str + "\n" + Log.getStackTraceString(th));
                 return false;
@@ -137,12 +137,12 @@ public class ModuleLoader {
         String[] plannedWrappers = wrapperLoadPlanCreateWrapperLoadPlan.wrapperNames;
         StringBuilder sb = new StringBuilder("正在加载模块：");
         sb.append(str);
-        if (TextUtils.isEmpty(str2)) {
-            str3 = "";
+        if (TextUtils.isEmpty(second)) {
+            third = "";
         } else {
-            str3 = "，包名=" + str2;
+            third = "，包名=" + second;
         }
-        sb.append(str3);
+        sb.append(third);
         sb.append("，API 级别=");
         sb.append(iResolveApiLevel);
         sb.append("，wrapper=");
@@ -221,7 +221,7 @@ public class ModuleLoader {
                 Field declaredField = cls.getDeclaredField(str);
                 declaredField.setAccessible(true);
                 return declaredField;
-            } catch (NoSuchFieldException unused) {
+            } catch (NoSuchFieldException ignored) {
                 cls = cls.getSuperclass();
             }
         }
@@ -511,24 +511,24 @@ public class ModuleLoader {
                 if (inputStream != null) {
                     try {
                         inputStream.close();
-                    } catch (Throwable th2) {
-                        th.addSuppressed(th2);
+                    } catch (Throwable error2) {
+                        th.addSuppressed(error2);
                     }
                 }
                 throw th;
             }
-        } catch (Throwable th3) {
+        } catch (Throwable error3) {
             try {
                 zipFile.close();
-            } catch (Throwable th4) {
-                th3.addSuppressed(th4);
+            } catch (Throwable error4) {
+                error3.addSuppressed(error4);
             }
-            throw th3;
+            throw error3;
         }
     }
 
-    private static int resolveApiLevel(String str, String str2) {
-        ModuleApiInfo moduleApiInfoInspectModuleApiInfo = inspectModuleApiInfo(str, str2);
+    private static int resolveApiLevel(String str, String second) {
+        ModuleApiInfo moduleApiInfoInspectModuleApiInfo = inspectModuleApiInfo(str, second);
         if (moduleApiInfoInspectModuleApiInfo.apiLevels.isEmpty()) {
             return moduleApiInfoInspectModuleApiInfo.modernModule ? 100 : 89;
         }
@@ -550,7 +550,7 @@ public class ModuleLoader {
         return new WrapperLoadPlan(new String[]{"xp100", "xp89"});
     }
 
-    private static ModuleApiInfo inspectModuleApiInfo(String str, String str2) {
+    private static ModuleApiInfo inspectModuleApiInfo(String str, String second) {
         ModuleApiInfo moduleApiInfo = new ModuleApiInfo();
         try {
             ZipFile zipFile = new ZipFile(str);
@@ -572,8 +572,8 @@ public class ModuleLoader {
                         if (inputStream != null) {
                             try {
                                 inputStream.close();
-                            } catch (Throwable th2) {
-                                th.addSuppressed(th2);
+                            } catch (Throwable error2) {
+                                th.addSuppressed(error2);
                             }
                         }
                         throw th;
@@ -584,18 +584,18 @@ public class ModuleLoader {
                 }
                 moduleApiInfo.legacyModule = z;
                 zipFile.close();
-            } catch (Throwable th3) {
+            } catch (Throwable error3) {
                 try {
                     zipFile.close();
-                } catch (Throwable th4) {
-                    th3.addSuppressed(th4);
+                } catch (Throwable error4) {
+                    error3.addSuppressed(error4);
                 }
-                throw th3;
+                throw error3;
             }
         } catch (Exception e) {
             XpHook.log0(TAG, "检查模块配置失败：" + str + "\n" + Log.getStackTraceString(e));
         }
-        int installedLegacyApiLevel = readInstalledLegacyApiLevel(str2);
+        int installedLegacyApiLevel = readInstalledLegacyApiLevel(second);
         if (installedLegacyApiLevel <= 0) {
             installedLegacyApiLevel = readArchiveLegacyApiLevel(str);
         }
@@ -611,7 +611,7 @@ public class ModuleLoader {
                 if (packageInfo != null && packageInfo.applicationInfo != null) {
                     return readLegacyApiLevel(packageInfo.applicationInfo);
                 }
-            } catch (Exception unused) {
+            } catch (Exception ignored) {
             }
         }
         return 0;
@@ -629,7 +629,7 @@ public class ModuleLoader {
                 applicationInfo.publicSourceDir = str;
                 return readLegacyApiLevel(applicationInfo);
             }
-        } catch (Exception unused) {
+        } catch (Exception ignored) {
         }
         return 0;
     }
@@ -647,7 +647,7 @@ public class ModuleLoader {
         }
         try {
             return Integer.parseInt(str.trim());
-        } catch (NumberFormatException unused) {
+        } catch (NumberFormatException ignored) {
             return 0;
         }
     }
@@ -661,7 +661,7 @@ public class ModuleLoader {
         private int modernTargetApiLevel;
 
         private ModuleApiInfo() {
-            this.apiLevels = new ArrayList();
+            this.apiLevels = new ArrayList<>();
         }
 
         public void buildAvailableApiLevels() {

@@ -39,8 +39,8 @@ public class FileUtils {
         }
     }
 
-    public static void write(String str, String str2) {
-        write(str, str2.getBytes());
+    public static void write(String str, String second) {
+        write(str, second.getBytes());
     }
 
     public static byte[] readBytes(String str) {
@@ -111,7 +111,7 @@ public class FileUtils {
                 return file2.delete();
             }
             return false;
-        } catch (IOException unused) {
+        } catch (IOException ignored) {
             return false;
         }
     }
@@ -133,9 +133,9 @@ public class FileUtils {
         return file.delete();
     }
 
-    public static void copy(String str, String str2) {
+    public static void copy(String str, String second) {
         File file = new File(str);
-        File file2 = new File(str2);
+        File file2 = new File(second);
         if (!file2.getParentFile().exists()) {
             file2.getParentFile().mkdirs();
         }
@@ -148,7 +148,7 @@ public class FileUtils {
                 return;
             }
             for (File file3 : fileArrListFiles) {
-                copy(file3.getAbsolutePath(), str2 + File.separator + file3.getName());
+                copy(file3.getAbsolutePath(), second + File.separator + file3.getName());
             }
             return;
         }
@@ -166,7 +166,7 @@ public class FileUtils {
                     return;
                 }
             }
-        } catch (IOException unused) {
+        } catch (IOException ignored) {
         }
     }
 }

@@ -16,7 +16,7 @@ public class XField {
             if (Modifier.isStatic(field.getModifiers())) {
                 try {
                     xFieldFilter.onField(field, field.get(null));
-                } catch (Exception unused) {
+                } catch (Exception ignored) {
                 }
             }
         }
@@ -27,7 +27,7 @@ public class XField {
             field.setAccessible(true);
             try {
                 xFieldFilter.onField(field, field.get(obj));
-            } catch (Exception unused) {
+            } catch (Exception ignored) {
             }
         }
     }
@@ -37,7 +37,7 @@ public class XField {
             field.setAccessible(true);
             try {
                 xFieldFilter.onField(field, field.get(obj));
-            } catch (Exception unused) {
+            } catch (Exception ignored) {
             }
         }
     }
@@ -111,8 +111,8 @@ public class XField {
             XFieldFilter xFieldFilter;
             Class<?> cls = this.objClass;
             if (cls == null) {
-                Object obj2 = this.obj;
-                cls = obj2 == null ? null : obj2.getClass();
+                Object target = this.obj;
+                cls = target == null ? null : target.getClass();
             }
             if (this.obj == null) {
                 this.onlyStatic = true;
@@ -123,14 +123,14 @@ public class XField {
                     Class<?> type = field.getType();
                     String name = field.getName();
                     if ((!this.onlyStatic || Modifier.isStatic(field.getModifiers())) && ((str = this.name) == null || name.equals(str))) {
-                        Class<?> cls2 = this.type;
-                        if (cls2 != null && !(this.isStrictMode ? type.equals(cls2) : (cls2.isAssignableFrom(type) || type.equals(this.type)))) {
+                        Class<?> targetType = this.type;
+                        if (targetType != null && !(this.isStrictMode ? type.equals(targetType) : (targetType.isAssignableFrom(type) || type.equals(this.type)))) {
                             continue;
                         }
                         field.setAccessible(true);
                         try {
                             obj = Modifier.isStatic(field.getModifiers()) ? field.get(null) : field.get(this.obj);
-                        } catch (Exception unused) {
+                        } catch (Exception ignored) {
                             obj = null;
                         }
                         xFieldFilter = this.filter;
@@ -154,8 +154,8 @@ public class XField {
             XFieldFilter xFieldFilter;
             Class<?> cls = this.objClass;
             if (cls == null) {
-                Object obj2 = this.obj;
-                cls = obj2 == null ? null : obj2.getClass();
+                Object target = this.obj;
+                cls = target == null ? null : target.getClass();
             }
             if (this.obj == null) {
                 this.onlyStatic = true;
@@ -166,14 +166,14 @@ public class XField {
                     Class<?> type = field.getType();
                     String name = field.getName();
                     if ((!this.onlyStatic || Modifier.isStatic(field.getModifiers())) && ((str = this.name) == null || name.equals(str))) {
-                        Class<?> cls2 = this.type;
-                        if (cls2 != null && !(this.isStrictMode ? type.equals(cls2) : (cls2.isAssignableFrom(type) || type.equals(this.type)))) {
+                        Class<?> targetType = this.type;
+                        if (targetType != null && !(this.isStrictMode ? type.equals(targetType) : (targetType.isAssignableFrom(type) || type.equals(this.type)))) {
                             continue;
                         }
                         field.setAccessible(true);
                         try {
                             t = (T) (Modifier.isStatic(field.getModifiers()) ? field.get(null) : field.get(this.obj));
-                        } catch (Exception unused) {
+                        } catch (Exception ignored) {
                             t = null;
                         }
                         xFieldFilter = this.filter;

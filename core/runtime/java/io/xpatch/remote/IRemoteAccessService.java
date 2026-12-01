@@ -19,12 +19,12 @@ public interface IRemoteAccessService extends IInterface {
         }
 
         @Override
-        public boolean deleteRemoteFile(String str, String str2) throws RemoteException {
+        public boolean deleteRemoteFile(String str, String second) throws RemoteException {
             return false;
         }
 
         @Override
-        public void deleteRemotePreferences(String str, String str2) throws RemoteException {
+        public void deleteRemotePreferences(String str, String second) throws RemoteException {
         }
 
         @Override
@@ -33,31 +33,31 @@ public interface IRemoteAccessService extends IInterface {
         }
 
         @Override
-        public ParcelFileDescriptor openRemoteFile(String str, String str2) throws RemoteException {
+        public ParcelFileDescriptor openRemoteFile(String str, String second) throws RemoteException {
             return null;
         }
 
         @Override
-        public Bundle requestRemotePreferences(String str, String str2) throws RemoteException {
+        public Bundle requestRemotePreferences(String str, String second) throws RemoteException {
             return null;
         }
 
         @Override
-        public void updateRemotePreferences(String str, String str2, Bundle bundle) throws RemoteException {
+        public void updateRemotePreferences(String str, String second, Bundle bundle) throws RemoteException {
         }
     }
 
-    boolean deleteRemoteFile(String str, String str2) throws RemoteException;
+    boolean deleteRemoteFile(String str, String second) throws RemoteException;
 
-    void deleteRemotePreferences(String str, String str2) throws RemoteException;
+    void deleteRemotePreferences(String str, String second) throws RemoteException;
 
     String[] listRemoteFiles(String str) throws RemoteException;
 
-    ParcelFileDescriptor openRemoteFile(String str, String str2) throws RemoteException;
+    ParcelFileDescriptor openRemoteFile(String str, String second) throws RemoteException;
 
-    Bundle requestRemotePreferences(String str, String str2) throws RemoteException;
+    Bundle requestRemotePreferences(String str, String second) throws RemoteException;
 
-    void updateRemotePreferences(String str, String str2, Bundle bundle) throws RemoteException;
+    void updateRemotePreferences(String str, String second, Bundle bundle) throws RemoteException;
 
     public static abstract class Stub extends Binder implements IRemoteAccessService {
         static final int TRANSACTION_deleteRemoteFile = 13;
@@ -88,7 +88,7 @@ public interface IRemoteAccessService extends IInterface {
         }
 
         @Override
-        public boolean onTransact(int i, Parcel parcel, Parcel parcel2, int i2) throws RemoteException {
+        public boolean onTransact(int i, Parcel parcel, Parcel parcel2, int index2) throws RemoteException {
             if (i >= 1 && i <= 16777215) {
                 parcel.enforceInterface(IRemoteAccessService.DESCRIPTOR);
             }
@@ -124,7 +124,7 @@ public interface IRemoteAccessService extends IInterface {
                         parcel2.writeInt(zDeleteRemoteFile ? 1 : 0);
                         break;
                     default:
-                        return super.onTransact(i, parcel, parcel2, i2);
+                        return super.onTransact(i, parcel, parcel2, index2);
                 }
             }
             return true;
@@ -147,13 +147,13 @@ public interface IRemoteAccessService extends IInterface {
             }
 
             @Override
-            public Bundle requestRemotePreferences(String str, String str2) throws RemoteException {
+            public Bundle requestRemotePreferences(String str, String second) throws RemoteException {
                 Parcel parcelObtain = Parcel.obtain();
                 Parcel parcelObtain2 = Parcel.obtain();
                 try {
                     parcelObtain.writeInterfaceToken(IRemoteAccessService.DESCRIPTOR);
                     parcelObtain.writeString(str);
-                    parcelObtain.writeString(str2);
+                    parcelObtain.writeString(second);
                     this.mRemote.transact(Stub.TRANSACTION_requestRemotePreferences, parcelObtain, parcelObtain2, 0);
                     parcelObtain2.readException();
                     return (Bundle) _Parcel.readTypedObject(parcelObtain2, Bundle.CREATOR);
@@ -164,13 +164,13 @@ public interface IRemoteAccessService extends IInterface {
             }
 
             @Override
-            public void updateRemotePreferences(String str, String str2, Bundle bundle) throws RemoteException {
+            public void updateRemotePreferences(String str, String second, Bundle bundle) throws RemoteException {
                 Parcel parcelObtain = Parcel.obtain();
                 Parcel parcelObtain2 = Parcel.obtain();
                 try {
                     parcelObtain.writeInterfaceToken(IRemoteAccessService.DESCRIPTOR);
                     parcelObtain.writeString(str);
-                    parcelObtain.writeString(str2);
+                    parcelObtain.writeString(second);
                     _Parcel.writeTypedObject(parcelObtain, bundle, 0);
                     this.mRemote.transact(Stub.TRANSACTION_updateRemotePreferences, parcelObtain, parcelObtain2, 0);
                     parcelObtain2.readException();
@@ -181,13 +181,13 @@ public interface IRemoteAccessService extends IInterface {
             }
 
             @Override
-            public void deleteRemotePreferences(String str, String str2) throws RemoteException {
+            public void deleteRemotePreferences(String str, String second) throws RemoteException {
                 Parcel parcelObtain = Parcel.obtain();
                 Parcel parcelObtain2 = Parcel.obtain();
                 try {
                     parcelObtain.writeInterfaceToken(IRemoteAccessService.DESCRIPTOR);
                     parcelObtain.writeString(str);
-                    parcelObtain.writeString(str2);
+                    parcelObtain.writeString(second);
                     this.mRemote.transact(Stub.TRANSACTION_deleteRemotePreferences, parcelObtain, parcelObtain2, 0);
                     parcelObtain2.readException();
                 } finally {
@@ -213,13 +213,13 @@ public interface IRemoteAccessService extends IInterface {
             }
 
             @Override
-            public ParcelFileDescriptor openRemoteFile(String str, String str2) throws RemoteException {
+            public ParcelFileDescriptor openRemoteFile(String str, String second) throws RemoteException {
                 Parcel parcelObtain = Parcel.obtain();
                 Parcel parcelObtain2 = Parcel.obtain();
                 try {
                     parcelObtain.writeInterfaceToken(IRemoteAccessService.DESCRIPTOR);
                     parcelObtain.writeString(str);
-                    parcelObtain.writeString(str2);
+                    parcelObtain.writeString(second);
                     this.mRemote.transact(Stub.TRANSACTION_openRemoteFile, parcelObtain, parcelObtain2, 0);
                     parcelObtain2.readException();
                     return (ParcelFileDescriptor) _Parcel.readTypedObject(parcelObtain2, ParcelFileDescriptor.CREATOR);
@@ -230,13 +230,13 @@ public interface IRemoteAccessService extends IInterface {
             }
 
             @Override
-            public boolean deleteRemoteFile(String str, String str2) throws RemoteException {
+            public boolean deleteRemoteFile(String str, String second) throws RemoteException {
                 Parcel parcelObtain = Parcel.obtain();
                 Parcel parcelObtain2 = Parcel.obtain();
                 try {
                     parcelObtain.writeInterfaceToken(IRemoteAccessService.DESCRIPTOR);
                     parcelObtain.writeString(str);
-                    parcelObtain.writeString(str2);
+                    parcelObtain.writeString(second);
                     this.mRemote.transact(Stub.TRANSACTION_deleteRemoteFile, parcelObtain, parcelObtain2, 0);
                     parcelObtain2.readException();
                     return parcelObtain2.readInt() != 0;

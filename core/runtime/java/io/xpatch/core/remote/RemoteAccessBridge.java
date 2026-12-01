@@ -57,8 +57,8 @@ public final class RemoteAccessBridge {
         }
     }
 
-    public static SharedPreferences getRemotePreferences(Context context, String str, String str2) {
-        return new RemotePreferences(context != null ? context.getApplicationContext() : null, str, str2);
+    public static SharedPreferences getRemotePreferences(Context context, String str, String second) {
+        return new RemotePreferences(context != null ? context.getApplicationContext() : null, str, second);
     }
 
     public static String[] listRemoteFiles(Context context, String str) {
@@ -71,36 +71,36 @@ public final class RemoteAccessBridge {
         }
     }
 
-    public static ParcelFileDescriptor openRemoteFile(Context context, String str, String str2) throws FileNotFoundException {
+    public static ParcelFileDescriptor openRemoteFile(Context context, String str, String second) throws FileNotFoundException {
         try {
-            return requireService(context).openRemoteFile(str, str2);
+            return requireService(context).openRemoteFile(str, second);
         } catch (RemoteException e) {
             onRemoteFailure(e);
             throw new FileNotFoundException(String.valueOf(e.getMessage()));
         }
     }
 
-    public static boolean deleteRemoteFile(Context context, String str, String str2) {
+    public static boolean deleteRemoteFile(Context context, String str, String second) {
         try {
-            return requireService(context).deleteRemoteFile(str, str2);
+            return requireService(context).deleteRemoteFile(str, second);
         } catch (RemoteException e) {
             onRemoteFailure(e);
             return false;
         }
     }
 
-    static Bundle requestRemotePreferences(Context context, String str, String str2) {
+    static Bundle requestRemotePreferences(Context context, String str, String second) {
         try {
-            return requireService(context).requestRemotePreferences(str, str2);
+            return requireService(context).requestRemotePreferences(str, second);
         } catch (RemoteException e) {
             onRemoteFailure(e);
             return new Bundle();
         }
     }
 
-    static boolean updateRemotePreferences(Context context, String str, String str2, Bundle bundle) {
+    static boolean updateRemotePreferences(Context context, String str, String second, Bundle bundle) {
         try {
-            requireService(context).updateRemotePreferences(str, str2, bundle);
+            requireService(context).updateRemotePreferences(str, second, bundle);
             return true;
         } catch (RemoteException e) {
             onRemoteFailure(e);
@@ -160,18 +160,14 @@ public final class RemoteAccessBridge {
         try {
             iBinder.linkToDeath(new IBinder.DeathRecipient() {
                 @Override
-                public final void binderDied() {
-                    RemoteAccessBridge.lambda$linkDeathRecipient$0();
+                public void binderDied() {
+                    remoteService = NoOpRemoteAccessService.INSTANCE;
+                    lastResolvedFallback = true;
                 }
             }, 0);
         } catch (Throwable th) {
             Log.w(TAG, "无法监听远程 Binder 死亡", th);
         }
-    }
-
-    static void lambda$linkDeathRecipient$0() {
-        remoteService = NoOpRemoteAccessService.INSTANCE;
-        lastResolvedFallback = true;
     }
 
     private static void onRemoteFailure(RemoteException remoteException) {
@@ -184,12 +180,12 @@ public final class RemoteAccessBridge {
         private static final NoOpRemoteAccessService INSTANCE = new NoOpRemoteAccessService();
 
         @Override
-        public boolean deleteRemoteFile(String str, String str2) {
+        public boolean deleteRemoteFile(String str, String second) {
             return false;
         }
 
         @Override
-        public void deleteRemotePreferences(String str, String str2) {
+        public void deleteRemotePreferences(String str, String second) {
         }
 
         @Override
@@ -198,19 +194,19 @@ public final class RemoteAccessBridge {
         }
 
         @Override
-        public ParcelFileDescriptor openRemoteFile(String str, String str2) {
+        public ParcelFileDescriptor openRemoteFile(String str, String second) {
             return null;
         }
 
         @Override
-        public void updateRemotePreferences(String str, String str2, Bundle bundle) {
+        public void updateRemotePreferences(String str, String second, Bundle bundle) {
         }
 
         private NoOpRemoteAccessService() {
         }
 
         @Override
-        public Bundle requestRemotePreferences(String str, String str2) {
+        public Bundle requestRemotePreferences(String str, String second) {
             Bundle bundle = new Bundle();
             bundle.putBundle(RemoteAccessBridge.KEY_PREF_BUNDLE, new Bundle());
             return bundle;

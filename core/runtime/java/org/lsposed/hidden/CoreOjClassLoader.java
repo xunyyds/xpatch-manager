@@ -5,8 +5,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Executable;
 
 final class CoreOjClassLoader extends PathClassLoader {
-    static final boolean $assertionsDisabled = false;
-
     private static String getCoreOjPath() {
         return System.getProperty("java.boot.class.path", "").split(":", 2)[0];
     }
@@ -22,7 +20,7 @@ final class CoreOjClassLoader extends PathClassLoader {
         }
         try {
             return findClass(str);
-        } catch (ClassNotFoundException unused) {
+        } catch (ClassNotFoundException ignored) {
             if (Executable.class.getName().equals(str)) {
                 return Helper.Executable.class;
             }

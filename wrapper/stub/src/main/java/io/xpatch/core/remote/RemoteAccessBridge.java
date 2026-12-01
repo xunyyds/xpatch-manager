@@ -7,7 +7,7 @@ import android.os.ParcelFileDescriptor;
 import java.io.FileNotFoundException;
 
 public final class RemoteAccessBridge {
-    public static SharedPreferences getRemotePreferences(Context context, String str, String str2) {
+    public static SharedPreferences getRemotePreferences(Context context, String str, String second) {
         return null;
     }
 
@@ -15,7 +15,7 @@ public final class RemoteAccessBridge {
         return null;
     }
 
-    public static ParcelFileDescriptor openRemoteFile(Context context, String str, String str2) throws FileNotFoundException {
+    public static ParcelFileDescriptor openRemoteFile(Context context, String str, String second) throws FileNotFoundException {
         return null;
     }
 }
