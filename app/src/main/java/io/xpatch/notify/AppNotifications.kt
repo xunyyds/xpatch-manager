@@ -11,6 +11,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import io.xpatch.MainActivity
+import io.xpatch.data.SettingsStore
+import io.xpatch.patch.InstallHelper
 import java.io.File
 
 object AppNotifications {
@@ -177,6 +179,13 @@ object AppNotifications {
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val preferredInstaller = runCatching {
+            SettingsStore(context).load().installerPackage
+        }.getOrDefault("")
+        if (preferredInstaller.isNotBlank()) {
+            InstallHelper.resolveInstallerActivity(context, preferredInstaller)
+                ?.let { intent.setComponent(it) }
+        }
         val pending = PendingIntent.getActivity(
             context,
             taskId.toInt(),

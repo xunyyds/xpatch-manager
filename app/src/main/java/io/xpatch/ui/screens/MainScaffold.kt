@@ -114,6 +114,7 @@ import io.xpatch.data.XpUser
 import io.xpatch.model.AppInfo
 import io.xpatch.model.ModuleInfo
 import io.xpatch.patch.InstallHelper
+import io.xpatch.patch.InstallLaunch
 import io.xpatch.patch.PatchFingerprint
 import io.xpatch.patch.PatchOptions
 import io.xpatch.patch.PatchService
@@ -1183,16 +1184,20 @@ fun MainScaffold(
         showToast("已用在线原包替换，确认后开始打包")
     }
 
+    val installerLabel = remember(settings.installerPackage) {
+        if (settings.installerPackage.isBlank()) "系统默认"
+        else InstallHelper.installerLabel(context, settings.installerPackage)
+    }
+
     val fallbackModuleInstall: (String, java.io.File, String) -> Unit = { name, file, pkg ->
         if (!InstallHelper.canInstall(context)) {
             showToast("需要安装权限，请授权后重试")
             installBlocked = InstallBlock(pkg)
         } else {
-            val launched = runCatching { InstallHelper.openWith(context, file) }.getOrDefault(false)
-            if (launched) {
-                showToast("已调起系统安装器，请在弹窗中确认")
-            } else {
-                showToast("没有可用的安装器")
+            when (InstallHelper.installWithPreferred(context, file, settings.installerPackage)) {
+                InstallLaunch.LAUNCHED -> Unit
+                InstallLaunch.LAUNCHED_FALLBACK -> showToast("指定的安装器不可用，已改用系统安装器")
+                InstallLaunch.NO_INSTALLER -> showToast("没有可用的安装器")
             }
         }
     }
@@ -1207,11 +1212,10 @@ fun MainScaffold(
             installBlocked = InstallBlock(outcome.packageName)
             return@fallback
         }
-        val launched = runCatching { InstallHelper.openWith(context, outcome.apk) }.getOrDefault(false)
-        if (launched) {
-            showToast("已调起系统安装器，请在弹窗中确认")
-        } else {
-            showToast("没有可用的安装器")
+        when (InstallHelper.installWithPreferred(context, outcome.apk, settings.installerPackage)) {
+            InstallLaunch.LAUNCHED -> Unit
+            InstallLaunch.LAUNCHED_FALLBACK -> showToast("指定的安装器不可用，已改用系统安装器")
+            InstallLaunch.NO_INSTALLER -> showToast("没有可用的安装器")
         }
     }
 
@@ -1590,6 +1594,11 @@ fun MainScaffold(
     val renderSettings: @Composable (Boolean) -> Unit = { appearancePage ->
         SettingsScreen(
             settings = settings,
+            installerLabel = installerLabel,
+            onInstallerChange = { packageName ->
+                settingsStore.setInstallerPackage(packageName)
+                settings = settings.copy(installerPackage = packageName)
+            },
             users = users,
             onInstallUsersChange = { picked ->
                 settingsStore.setInstallUsers(picked)

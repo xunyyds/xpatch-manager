@@ -1,6 +1,7 @@
 package io.xpatch.data
 
 import android.content.Context
+import io.xpatch.patch.InstallHelper
 import io.xpatch.patch.PatchLog
 
 enum class HookCore(val label: String, val index: Int) {
@@ -93,10 +94,12 @@ data class ManagerSettings(
     val softwareSource: SoftwareSource = SoftwareSource.AUTO,
     val installUsers: Set<Int> = emptySet(),
     val filePickerMode: String = SettingsStore.PICKER_MODE_SYSTEM,
+    val installerPackage: String = "",
 )
 
 class SettingsStore(context: Context) {
 
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     fun load(): ManagerSettings = ManagerSettings(
@@ -137,7 +140,16 @@ class SettingsStore(context: Context) {
         softwareSource = SoftwareSource.of(prefs.getString(KEY_SOFTWARE_SOURCE, "").orEmpty()),
         installUsers = parseUsers(prefs.getString(KEY_INSTALL_USERS, "").orEmpty()),
         filePickerMode = normalizedPickerMode(prefs.getString(KEY_PICKER_MODE, "").orEmpty()),
+        installerPackage = normalizedInstallerPackage(
+            prefs.getString(KEY_INSTALLER_PACKAGE, "").orEmpty(),
+        ),
     )
+
+    private fun normalizedInstallerPackage(raw: String): String {
+        val value = raw.trim()
+        if (value.isEmpty()) return ""
+        return if (InstallHelper.resolveInstallerActivity(appContext, value) != null) value else ""
+    }
 
     fun setThemeMode(mode: Int) = prefs.edit().putInt(KEY_THEME, mode).apply()
 
@@ -231,6 +243,14 @@ class SettingsStore(context: Context) {
 
     fun setFilePickerMode(mode: String) =
         prefs.edit().putString(KEY_PICKER_MODE, normalizedPickerMode(mode)).apply()
+
+    fun setInstallerPackage(packageName: String) {
+        val value = packageName.trim()
+        val normalized = if (value.isEmpty() ||
+            InstallHelper.resolveInstallerActivity(appContext, value) != null
+        ) value else ""
+        prefs.edit().putString(KEY_INSTALLER_PACKAGE, normalized).apply()
+    }
 
     fun pickerSort(): String = normalizedPickerSort(prefs.getString(KEY_PICKER_SORT, "").orEmpty())
 
@@ -332,6 +352,7 @@ class SettingsStore(context: Context) {
         private const val KEY_SOFTWARE_SOURCE = "software_source"
         private const val KEY_INSTALL_USERS = "install_users"
         private const val KEY_PICKER_MODE = "file_picker_mode"
+        private const val KEY_INSTALLER_PACKAGE = "installer_package"
         private const val KEY_PICKER_SORT = "picker_sort_id"
         private const val KEY_PICKER_SORT_REVERSED = "picker_sort_reversed"
         const val LOG_LEVEL_DEFAULT = PatchLog.LEVEL_NORMAL

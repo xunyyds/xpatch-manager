@@ -73,7 +73,11 @@ object DownloadCenter {
                     AppNotifications.downloadId(id),
                     AppNotifications.installReady(app, id, "XPatch v" + release.version + " 下载完成", apk),
                 )
-                InstallHelper.installWithSystem(app, apk)
+                InstallHelper.installWithPreferred(
+                    app,
+                    apk,
+                    SettingsStore(app).load().installerPackage,
+                )
             } else if (control.cancelled) {
                 updateTask(id) { it.copy(failed = "已取消") }
             } else {

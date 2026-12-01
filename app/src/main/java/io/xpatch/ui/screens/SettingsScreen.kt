@@ -57,6 +57,7 @@ import io.xpatch.data.ThemeColor
 import io.xpatch.data.UiStyle
 import io.xpatch.data.XpUser
 import io.xpatch.model.ModuleInfo
+import io.xpatch.patch.InstallHelper
 import io.xpatch.patch.PatchLog
 import io.xpatch.patch.ShizukuBridge
 import io.xpatch.ui.components.DialogAction
@@ -110,6 +111,8 @@ internal fun SettingsScreen(
     onDeleteArtifactChange: (Boolean) -> Unit,
     onSkipDeletePromptChange: (Boolean) -> Unit,
     onFilePickerModeChange: (String) -> Unit,
+    onInstallerChange: (String) -> Unit = {},
+    installerLabel: String = "系统默认",
     onOpenDisclaimer: () -> Unit,
     onOpenAbout: () -> Unit,
     appearancePage: Boolean = false,
@@ -124,6 +127,7 @@ internal fun SettingsScreen(
     var showBackupDialog by remember { mutableStateOf(false) }
     var showThemeColorDialog by remember { mutableStateOf(false) }
     var showInstallUserDialog by remember { mutableStateOf(false) }
+    var showInstallerDialog by remember { mutableStateOf(false) }
     val multiUser = users.size > 1
     val defaultInstallUsers = settings.installUsers.ifEmpty { setOf(io.xpatch.data.UserDirectory.currentUserId()) }
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -170,6 +174,16 @@ internal fun SettingsScreen(
                 onInstallUsersChange(picked)
             },
             onDismiss = { showInstallUserDialog = false },
+        )
+    }
+    if (showInstallerDialog) {
+        InstallerDialog(
+            current = settings.installerPackage,
+            onDismiss = { showInstallerDialog = false },
+            onSelect = { packageName ->
+                showInstallerDialog = false
+                onInstallerChange(packageName)
+            },
         )
     }
 
@@ -302,6 +316,14 @@ internal fun SettingsScreen(
                         options = PatchLog.LEVEL_OPTIONS.map { it.second },
                         selectedIndex = settings.patchLogLevel,
                         onSelect = onLogLevelChange,
+                    )
+                    SettingsRowDivider()
+                    SettingItem(
+                        title = "安装器",
+                        subtitle = "安装 APK 时使用的安装器",
+                        value = installerLabel,
+                        arrow = true,
+                        onClick = { showInstallerDialog = true },
                     )
                     if (multiUser) {
                         SettingsRowDivider()
@@ -549,6 +571,87 @@ private fun ThemeColorDialog(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun InstallerDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val installers = remember { InstallHelper.listInstallers(context) }
+    XPatchDialog(
+        onDismiss = onDismiss,
+        title = "选择安装器",
+        actions = listOf(DialogAction("取消", onClick = onDismiss)),
+    ) {
+        InstallerRow(
+            title = "系统默认",
+            subtitle = "弹出系统的「打开方式」选择框",
+            selected = current.isBlank(),
+            onClick = { onSelect("") },
+        )
+        installers.forEach { option ->
+            InstallerRow(
+                title = option.label,
+                subtitle = if (option.isSystemInstaller) {
+                    option.packageName + "（系统安装器）"
+                } else {
+                    option.packageName
+                },
+                selected = current == option.packageName,
+                onClick = { onSelect(option.packageName) },
+            )
+        }
+        if (installers.isEmpty()) {
+            Text(
+                "未检测到其他可接收安装包的应用",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InstallerRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(xpShape(12.dp))
+            .clickable { onClick() }
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (selected) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

@@ -41,15 +41,83 @@ object InstallHelper {
         }
     }
 
-    fun installWithSystem(context: Context, apk: File): Boolean {
+    fun installWithPreferred(
+        context: Context,
+        apk: File,
+        preferredPackage: String?,
+    ): InstallLaunch {
+        if (preferredPackage.isNullOrBlank()) {
+            return if (openWith(context, apk)) InstallLaunch.LAUNCHED else InstallLaunch.NO_INSTALLER
+        }
+        val component = resolveInstallerActivity(context, preferredPackage)
+            ?: return if (openWith(context, apk)) InstallLaunch.LAUNCHED_FALLBACK else InstallLaunch.NO_INSTALLER
         val uri = FileProvider.getUriForFile(context, "io.xpatch.files", apk)
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, APK_MIME)
+            .setComponent(component)
             .addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     Intent.FLAG_ACTIVITY_NEW_TASK,
             )
-        return runCatching { context.startActivity(intent) }.isSuccess
+        return runCatching { context.startActivity(intent) }.fold(
+            onSuccess = { InstallLaunch.LAUNCHED },
+            onFailure = {
+                if (openWith(context, apk)) InstallLaunch.LAUNCHED_FALLBACK else InstallLaunch.NO_INSTALLER
+            },
+        )
+    }
+
+    fun resolveInstallerActivity(context: Context, packageName: String): ComponentName? {
+        if (packageName.isBlank() || packageName == context.packageName) return null
+        val probe = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(android.net.Uri.parse("file:///dummy.apk"), APK_MIME)
+            .setPackage(packageName)
+        return runCatching {
+            context.packageManager.queryIntentActivities(probe, 0)
+                .firstOrNull()
+                ?.activityInfo
+                ?.let { ComponentName(it.packageName, it.name) }
+        }.getOrNull()
+    }
+
+    fun listInstallers(context: Context): List<InstallerOption> {
+        val probe = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(android.net.Uri.parse("file:///dummy.apk"), APK_MIME)
+        val activities = runCatching {
+            context.packageManager.queryIntentActivities(probe, 0)
+        }.getOrDefault(emptyList())
+
+        val result = LinkedHashMap<String, InstallerOption>()
+        activities.forEach { resolved ->
+            val info = resolved.activityInfo ?: return@forEach
+            val pkg = info.packageName ?: return@forEach
+            if (pkg == context.packageName) return@forEach
+            val system = runCatching {
+                context.packageManager.getApplicationInfo(pkg, 0)
+                    .flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+            }.getOrDefault(false)
+            val label = runCatching { resolved.loadLabel(context.packageManager).toString() }
+                .getOrNull()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: pkg
+            val previous = result[pkg]
+            if (previous == null || (!previous.isSystemInstaller && system)) {
+                result[pkg] = InstallerOption(pkg, label, system)
+            }
+        }
+        return result.values.sortedWith(
+            compareByDescending<InstallerOption> { it.isSystemInstaller }
+                .thenBy { it.label.lowercase() },
+        )
+    }
+
+    fun installerLabel(context: Context, packageName: String): String {
+        if (packageName.isBlank()) return "系统默认"
+        return runCatching {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: packageName
     }
 
     fun openWith(context: Context, apk: File): Boolean {
@@ -122,4 +190,16 @@ object InstallHelper {
     }
 
     private const val APK_MIME = "application/vnd.android.package-archive"
+}
+
+data class InstallerOption(
+    val packageName: String,
+    val label: String,
+    val isSystemInstaller: Boolean,
+)
+
+enum class InstallLaunch {
+    LAUNCHED,
+    LAUNCHED_FALLBACK,
+    NO_INSTALLER,
 }
