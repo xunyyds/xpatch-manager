@@ -26,4 +26,8 @@ throw new UnsupportedOperationException();
 public void putObject(Object obj, long offset, Object value) {
 throw new UnsupportedOperationException();
 }
+
+public Object getObject(Object obj, long offset) {
+throw new UnsupportedOperationException();
+}
 }

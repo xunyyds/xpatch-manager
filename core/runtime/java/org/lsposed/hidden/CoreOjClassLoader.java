@@ -1,36 +1,62 @@
 package org.lsposed.hidden;
 
-import dalvik.system.PathClassLoader;
 import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Executable;
+import java.lang.reflect.Field;
+
+import dalvik.system.PathClassLoader;
 
 final class CoreOjClassLoader extends PathClassLoader {
+    private final boolean useHelperStubs;
+
+    static String getBootClassPath() {
+        String bootClassPath = System.getProperty("java.boot.class.path", "");
+        assert bootClassPath != null;
+        return bootClassPath;
+    }
+
     private static String getCoreOjPath() {
-        return System.getProperty("java.boot.class.path", "").split(":", 2)[0];
+        return getBootClassPath().split(":", 2)[0];
     }
 
     CoreOjClassLoader() {
-        super(getCoreOjPath(), null);
+        this(getCoreOjPath(), null, true);
+    }
+
+    CoreOjClassLoader(String path) {
+        this(path, null, true);
+    }
+
+    CoreOjClassLoader(String path, ClassLoader parent) {
+        this(path, parent, false);
+    }
+
+    private CoreOjClassLoader(String path, ClassLoader parent, boolean useHelperStubs) {
+        super(path, parent);
+        this.useHelperStubs = useHelperStubs;
     }
 
     @Override
-    public Class<?> loadClass(String str) throws ClassNotFoundException {
-        if (Object.class.getName().equals(str)) {
+    public Class<?> loadClass(String name) throws ClassNotFoundException {
+        if (Object.class.getName().equals(name)) {
             return Object.class;
         }
         try {
-            return findClass(str);
+            return findClass(name);
         } catch (ClassNotFoundException ignored) {
-            if (Executable.class.getName().equals(str)) {
-                return Helper.Executable.class;
-            }
-            if (MethodHandle.class.getName().equals(str)) {
-                return Helper.MethodHandle.class;
-            }
-            if (Class.class.getName().equals(str)) {
-                return Helper.Class.class;
-            }
-            return super.loadClass(str);
         }
+        if (!useHelperStubs) {
+            return super.loadClass(name);
+        }
+        if (Executable.class.getName().equals(name)) {
+            return Helper.Executable.class;
+        } else if (MethodHandle.class.getName().equals(name)) {
+            return Helper.MethodHandle.class;
+        } else if (Class.class.getName().equals(name)) {
+            return Helper.Class.class;
+        } else if (Field.class.getName().equals(name)) {
+            return Helper.Field.class;
+        }
+        return super.loadClass(name);
     }
 }

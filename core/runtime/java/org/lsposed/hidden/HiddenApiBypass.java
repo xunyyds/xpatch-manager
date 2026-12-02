@@ -1,6 +1,8 @@
 package org.lsposed.hidden;
 
+import android.os.Build;
 import android.util.Log;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
@@ -10,239 +12,379 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import dalvik.system.VMRuntime;
 import sun.misc.Unsafe;
 
 public final class HiddenApiBypass {
     private static final String TAG = "HiddenApiBypass";
-    private static final long artFieldBias;
-    private static final long artFieldSize;
-    private static final long artMethodBias;
-    private static final long artMethodSize;
-    private static final long artOffset;
-    private static final long classOffset;
-    private static final long iFieldOffset;
-    private static final long methodOffset;
-    private static final long methodsOffset;
-    private static final long sFieldOffset;
     private static final Unsafe unsafe;
+    private static final long methodOffset;
+    private static final long classOffset;
+    private static final long artOffset;
+    private static final long methodsOffset;
+    private static final long iFieldOffset;
+    private static final long sFieldOffset;
+    private static final long artMethodSize;
+    private static final long artMethodBias;
+    private static final long artFieldSize;
+    private static final long artFieldBias;
+    private static final boolean instanceFieldHandleSupported;
+    private static final boolean staticFieldHandleSupported;
+    private static final Map<String, ClassLoader> fieldClassLoaders = new HashMap<>();
+    private static volatile long fieldDeclaringClassOffset = -1;
+    private static volatile long fieldTypeOffset = -1;
 
     static {
-        long jObjectFieldOffset;
-        long jObjectFieldOffset2;
         try {
-            Unsafe unsafe2 = (Unsafe) Unsafe.class.getDeclaredMethod("getUnsafe", new Class[0]).invoke(null, new Object[0]);
-            unsafe = unsafe2;
-            CoreOjClassLoader coreOjClassLoader = new CoreOjClassLoader();
-            Class<?> clsLoadClass = coreOjClassLoader.loadClass(Executable.class.getName());
-            Class<?> clsLoadClass2 = coreOjClassLoader.loadClass(MethodHandle.class.getName());
-            Class<?> clsLoadClass3 = coreOjClassLoader.loadClass(Class.class.getName());
-            methodOffset = unsafe2.objectFieldOffset(clsLoadClass.getDeclaredField("artMethod"));
-            classOffset = unsafe2.objectFieldOffset(clsLoadClass.getDeclaredField("declaringClass"));
-            artOffset = unsafe2.objectFieldOffset(clsLoadClass2.getDeclaredField("artFieldOrMethod"));
-            try {
-                jObjectFieldOffset = unsafe2.objectFieldOffset(clsLoadClass3.getDeclaredField("fields"));
-                jObjectFieldOffset2 = jObjectFieldOffset;
-            } catch (NoSuchFieldException ignored) {
-                Unsafe unsafe3 = unsafe;
-                jObjectFieldOffset = unsafe3.objectFieldOffset(clsLoadClass3.getDeclaredField("iFields"));
-                jObjectFieldOffset2 = unsafe3.objectFieldOffset(clsLoadClass3.getDeclaredField("sFields"));
+            unsafe = (Unsafe) Unsafe.class.getDeclaredMethod("getUnsafe").invoke(null);
+            assert unsafe != null;
+            long[] data = Helper.getCachedOffsetData();
+            if (data == null) {
+                data = readOffsetData(Helper.Executable.class, Helper.MethodHandle.class, Helper.Class.class);
+                Helper.setCachedOffsetData(data);
             }
-            iFieldOffset = jObjectFieldOffset;
-            sFieldOffset = jObjectFieldOffset2;
-            Unsafe unsafe4 = unsafe;
-            long jObjectFieldOffset3 = unsafe4.objectFieldOffset(clsLoadClass3.getDeclaredField("methods"));
-            methodsOffset = jObjectFieldOffset3;
-            Method declaredMethod = Helper.NeverCall.class.getDeclaredMethod("a", new Class[0]);
-            Method declaredMethod2 = Helper.NeverCall.class.getDeclaredMethod("b", new Class[0]);
-            declaredMethod.setAccessible(true);
-            declaredMethod2.setAccessible(true);
-            MethodHandle methodHandleUnreflect = MethodHandles.lookup().unreflect(declaredMethod);
-            MethodHandle methodHandleUnreflect2 = MethodHandles.lookup().unreflect(declaredMethod2);
-            long j = artOffset;
-            long offset2 = unsafe4.getLong(methodHandleUnreflect, j);
-            long offset3 = unsafe4.getLong(methodHandleUnreflect2, j);
-            long offset4 = unsafe4.getLong(Helper.NeverCall.class, jObjectFieldOffset3);
-            long offset5 = offset3 - offset2;
-            artMethodSize = offset5;
-            artMethodBias = (offset2 - offset4) - offset5;
-            Field declaredField = Helper.NeverCall.class.getDeclaredField("i");
-            Field declaredField2 = Helper.NeverCall.class.getDeclaredField("j");
-            declaredField.setAccessible(true);
-            declaredField2.setAccessible(true);
-            MethodHandle methodHandleUnreflectGetter = MethodHandles.lookup().unreflectGetter(declaredField);
-            MethodHandle methodHandleUnreflectGetter2 = MethodHandles.lookup().unreflectGetter(declaredField2);
-            long offset6 = unsafe4.getLong(methodHandleUnreflectGetter, j);
-            long offset7 = unsafe4.getLong(methodHandleUnreflectGetter2, j);
-            long offset8 = unsafe4.getLong(Helper.NeverCall.class, jObjectFieldOffset);
-            artFieldSize = offset7 - offset6;
-            artFieldBias = offset6 - offset8;
+            methodOffset = data[0];
+            classOffset = data[1];
+            artOffset = data[2];
+            methodsOffset = data[3];
+            iFieldOffset = data[4];
+            sFieldOffset = data[5];
+            long[] rtData = readOffsetDataRT(artOffset, methodsOffset, iFieldOffset);
+            artMethodSize = rtData[0];
+            artMethodBias = rtData[1];
+            artFieldSize = rtData[2];
+            artFieldBias = rtData[3];
+            instanceFieldHandleSupported = Build.VERSION.SDK_INT < 37 && isFieldHandleSupported("i", "j");
+            staticFieldHandleSupported = Build.VERSION.SDK_INT < 37 && isFieldHandleSupported("s", "t");
         } catch (ReflectiveOperationException e) {
             Log.e(TAG, "Initialize error", e);
             throw new ExceptionInInitializerError(e);
         }
     }
 
-    public static Object newInstance(Class<?> cls, Object... objArr) throws IllegalAccessException, NoSuchMethodException, InstantiationException, InvocationTargetException {
-        Method declaredMethod = Helper.InvokeStub.class.getDeclaredMethod("invoke", Object[].class);
-        Constructor declaredConstructor = Helper.InvokeStub.class.getDeclaredConstructor(Object[].class);
-        declaredConstructor.setAccessible(true);
-        Unsafe unsafe2 = unsafe;
-        long j = unsafe2.getLong(cls, methodsOffset);
-        if (j == 0) {
-            throw new NoSuchMethodException("Cannot find matching constructor");
+    private static long[] readOffsetData(Class<?> executableClass, Class<?> methodHandleClass, Class<?> classClass) throws ReflectiveOperationException {
+        long methodOffset = unsafe.objectFieldOffset(executableClass.getDeclaredField("artMethod"));
+        long classOffset = unsafe.objectFieldOffset(executableClass.getDeclaredField("declaringClass"));
+        long artOffset = unsafe.objectFieldOffset(methodHandleClass.getDeclaredField("artFieldOrMethod"));
+        long methodsOffset = unsafe.objectFieldOffset(classClass.getDeclaredField("methods"));
+        long iFieldOffset;
+        long sFieldOffset;
+        try {
+            iFieldOffset = unsafe.objectFieldOffset(classClass.getDeclaredField("fields"));
+            sFieldOffset = iFieldOffset;
+        } catch (NoSuchFieldException e) {
+            iFieldOffset = unsafe.objectFieldOffset(classClass.getDeclaredField("iFields"));
+            sFieldOffset = unsafe.objectFieldOffset(classClass.getDeclaredField("sFields"));
+            if (isMergedFields(iFieldOffset)) {
+                sFieldOffset = iFieldOffset;
+            }
         }
-        int i = unsafe2.getInt(j);
-        for (int index2 = 0; index2 < i; index2++) {
-            long offset2 = (((long) index2) * artMethodSize) + j + artMethodBias;
-            Unsafe unsafe3 = unsafe;
-            long offset3 = methodOffset;
-            unsafe3.putLong(declaredMethod, offset3, offset2);
-            if ("<init>".equals(declaredMethod.getName())) {
-                unsafe3.putLong(declaredConstructor, offset3, offset2);
-                unsafe3.putObject(declaredConstructor, classOffset, cls);
-                if (Helper.checkArgsForInvokeMethod(declaredConstructor.getParameterTypes(), objArr)) {
-                    return declaredConstructor.newInstance(objArr);
-                }
+
+        return new long[]{
+                methodOffset,
+                classOffset,
+                artOffset,
+                methodsOffset,
+                iFieldOffset,
+                sFieldOffset,
+        };
+    }
+
+    private static long[] readOffsetDataRT(long artOffset, long methodsOffset, long iFieldOffset) throws ReflectiveOperationException {
+        Method mA = Helper.NeverCall.class.getDeclaredMethod("a");
+        Method mB = Helper.NeverCall.class.getDeclaredMethod("b");
+        mA.setAccessible(true);
+        mB.setAccessible(true);
+        MethodHandle mhA = MethodHandles.lookup().unreflect(mA);
+        MethodHandle mhB = MethodHandles.lookup().unreflect(mB);
+        long aAddr = unsafe.getLong(mhA, artOffset);
+        long bAddr = unsafe.getLong(mhB, artOffset);
+        long aMethods = unsafe.getLong(Helper.NeverCall.class, methodsOffset);
+        long artMethodSize = bAddr - aAddr;
+        long artMethodBias = aAddr - aMethods - artMethodSize;
+
+        Field fI = Helper.NeverCall.class.getDeclaredField("i");
+        Field fJ = Helper.NeverCall.class.getDeclaredField("j");
+        fI.setAccessible(true);
+        fJ.setAccessible(true);
+        MethodHandle mhI = MethodHandles.lookup().unreflectGetter(fI);
+        MethodHandle mhJ = MethodHandles.lookup().unreflectGetter(fJ);
+        long iAddr = unsafe.getLong(mhI, artOffset);
+        long jAddr = unsafe.getLong(mhJ, artOffset);
+        long iFields = unsafe.getLong(Helper.NeverCall.class, iFieldOffset);
+        long artFieldSize = jAddr - iAddr;
+        long artFieldBias = iAddr - iFields;
+
+        return new long[]{
+                artMethodSize,
+                artMethodBias,
+                artFieldSize,
+                artFieldBias,
+        };
+    }
+
+    private static boolean isMergedFields(long fieldOffset) {
+        long fields = unsafe.getLong(Helper.NeverCall.class, fieldOffset);
+        return fields != 0 && unsafe.getInt(fields) == 4;
+    }
+
+    private static ClassLoader getFieldClassLoader(String path) {
+        synchronized (fieldClassLoaders) {
+            ClassLoader classLoader = fieldClassLoaders.get(path);
+            if (classLoader == null) {
+                classLoader = new CoreOjClassLoader(path, HiddenApiBypass.class.getClassLoader());
+                fieldClassLoaders.put(path, classLoader);
+            }
+            return classLoader;
+        }
+    }
+
+    private static void ensureFieldOffsets() throws ReflectiveOperationException {
+        if (fieldDeclaringClassOffset >= 0) return;
+        synchronized (HiddenApiBypass.class) {
+            if (fieldDeclaringClassOffset >= 0) return;
+            ClassLoader bootClassloader = new CoreOjClassLoader();
+            Class<?> fieldClass = bootClassloader.loadClass(Field.class.getName());
+            long declaringClassOffset = unsafe.objectFieldOffset(fieldClass.getDeclaredField("declaringClass"));
+            long typeOffset = unsafe.objectFieldOffset(fieldClass.getDeclaredField("type"));
+            fieldTypeOffset = typeOffset;
+            fieldDeclaringClassOffset = declaringClassOffset;
+        }
+    }
+
+    private static boolean isFieldHandleSupported(String sourceName, String targetName) {
+        try {
+            Field source = Helper.NeverCall.class.getDeclaredField(sourceName);
+            Field target = Helper.NeverCall.class.getDeclaredField(targetName);
+            source.setAccessible(true);
+            target.setAccessible(true);
+            MethodHandle handle = MethodHandles.lookup().unreflectGetter(source);
+            MethodHandle targetHandle = MethodHandles.lookup().unreflectGetter(target);
+            long sourceArtField = unsafe.getLong(handle, artOffset);
+            long targetArtField = unsafe.getLong(targetHandle, artOffset);
+            try {
+                unsafe.putLong(handle, artOffset, targetArtField);
+                Field reflected = MethodHandles.reflectAs(Field.class, handle);
+                return reflected.getDeclaringClass() == Helper.NeverCall.class
+                        && targetName.equals(reflected.getName());
+            } finally {
+                unsafe.putLong(handle, artOffset, sourceArtField);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    public static Object newInstance(Class<?> clazz, Object... initargs) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException, InstantiationException {
+        Method stub = Helper.InvokeStub.class.getDeclaredMethod("invoke", Object[].class);
+        Constructor<?> ctor = Helper.InvokeStub.class.getDeclaredConstructor(Object[].class);
+        ctor.setAccessible(true);
+        long methods = unsafe.getLong(clazz, methodsOffset);
+        if (methods == 0) throw new NoSuchMethodException("Cannot find matching constructor");
+        int numMethods = unsafe.getInt(methods);
+        for (int i = 0; i < numMethods; i++) {
+            long method = methods + i * artMethodSize + artMethodBias;
+            unsafe.putLong(stub, methodOffset, method);
+            if ("<init>".equals(stub.getName())) {
+                unsafe.putLong(ctor, methodOffset, method);
+                unsafe.putObject(ctor, classOffset, clazz);
+                Class<?>[] params = ctor.getParameterTypes();
+                if (Helper.checkArgsForInvokeMethod(params, initargs))
+                    return ctor.newInstance(initargs);
             }
         }
         throw new NoSuchMethodException("Cannot find matching constructor");
     }
 
-    public static Object invoke(Class<?> cls, Object obj, String str, Object... objArr) throws IllegalAccessException, NoSuchMethodException, InvocationTargetException {
-        if (obj != null && !cls.isInstance(obj)) {
+    public static Object invoke(Class<?> clazz, Object thiz, String methodName, Object... args) throws NoSuchMethodException, InvocationTargetException, IllegalAccessException {
+        if (thiz != null && !clazz.isInstance(thiz)) {
             throw new IllegalArgumentException("this object is not an instance of the given class");
         }
-        Method declaredMethod = Helper.InvokeStub.class.getDeclaredMethod("invoke", Object[].class);
-        declaredMethod.setAccessible(true);
-        Unsafe unsafe2 = unsafe;
-        long j = unsafe2.getLong(cls, methodsOffset);
-        if (j == 0) {
-            throw new NoSuchMethodException("Cannot find matching method");
-        }
-        int i = unsafe2.getInt(j);
-        for (int index2 = 0; index2 < i; index2++) {
-            unsafe.putLong(declaredMethod, methodOffset, (((long) index2) * artMethodSize) + j + artMethodBias);
-            if (str.equals(declaredMethod.getName()) && Helper.checkArgsForInvokeMethod(declaredMethod.getParameterTypes(), objArr)) {
-                return declaredMethod.invoke(obj, objArr);
+        Method stub = Helper.InvokeStub.class.getDeclaredMethod("invoke", Object[].class);
+        stub.setAccessible(true);
+        long methods = unsafe.getLong(clazz, methodsOffset);
+        if (methods == 0) throw new NoSuchMethodException("Cannot find matching method");
+        int numMethods = unsafe.getInt(methods);
+        for (int i = 0; i < numMethods; i++) {
+            long method = methods + i * artMethodSize + artMethodBias;
+            unsafe.putLong(stub, methodOffset, method);
+            if (methodName.equals(stub.getName())) {
+                Class<?>[] params = stub.getParameterTypes();
+                if (Helper.checkArgsForInvokeMethod(params, args))
+                    return stub.invoke(thiz, args);
             }
         }
         throw new NoSuchMethodException("Cannot find matching method");
     }
 
-    public static List<Executable> getDeclaredMethods(Class<?> cls) {
-        if (cls.isPrimitive() || cls.isArray()) {
-            return Collections.emptyList();
-        }
+    public static List<Executable> getDeclaredMethods(Class<?> clazz) {
+        if (clazz.isPrimitive() || clazz.isArray()) return Collections.emptyList();
+        MethodHandle mh;
         try {
-            Method declaredMethod = Helper.NeverCall.class.getDeclaredMethod("a", new Class[0]);
-            declaredMethod.setAccessible(true);
-            MethodHandle methodHandleUnreflect = MethodHandles.lookup().unreflect(declaredMethod);
-            Unsafe unsafe2 = unsafe;
-            long j = unsafe2.getLong(cls, methodsOffset);
-            if (j == 0) {
-                return Collections.emptyList();
-            }
-            int i = unsafe2.getInt(j);
-            ArrayList arrayList = new ArrayList(i);
-            for (int index2 = 0; index2 < i; index2++) {
-                unsafe.putLong(methodHandleUnreflect, artOffset, (((long) index2) * artMethodSize) + j + artMethodBias);
-                arrayList.add((Executable) MethodHandles.reflectAs(Executable.class, methodHandleUnreflect));
-            }
-            return arrayList;
-        } catch (IllegalAccessException | NoSuchMethodException ignored) {
+            Method mA = Helper.NeverCall.class.getDeclaredMethod("a");
+            mA.setAccessible(true);
+            mh = MethodHandles.lookup().unreflect(mA);
+        } catch (NoSuchMethodException | IllegalAccessException e) {
             return Collections.emptyList();
         }
+        long methods = unsafe.getLong(clazz, methodsOffset);
+        if (methods == 0) return Collections.emptyList();
+        int numMethods = unsafe.getInt(methods);
+        List<Executable> list = new ArrayList<>(numMethods);
+        for (int i = 0; i < numMethods; i++) {
+            long method = methods + i * artMethodSize + artMethodBias;
+            unsafe.putLong(mh, artOffset, method);
+            Executable member = MethodHandles.reflectAs(Executable.class, mh);
+            list.add(member);
+        }
+        return list;
     }
 
-    public static Method getDeclaredMethod(Class<?> cls, String str, Class<?>... clsArr) throws NoSuchMethodException {
-        for (Executable executable : getDeclaredMethods(cls)) {
-            if (executable.getName().equals(str) && (executable instanceof Method)) {
-                Class<?>[] parameterTypes = executable.getParameterTypes();
-                if (parameterTypes.length == clsArr.length) {
-                    for (int i = 0; i < clsArr.length; i++) {
-                        if (clsArr[i] == parameterTypes[i]) {
-                        }
-                    }
-                    return (Method) executable;
-                }
-                continue;
+    public static Method getDeclaredMethod(Class<?> clazz, String methodName, Class<?>... parameterTypes) throws NoSuchMethodException {
+        List<Executable> methods = getDeclaredMethods(clazz);
+        allMethods:
+        for (Executable method : methods) {
+            if (!method.getName().equals(methodName)) continue;
+            if (!(method instanceof Method)) continue;
+            Class<?>[] expectedTypes = method.getParameterTypes();
+            if (expectedTypes.length != parameterTypes.length) continue;
+            for (int i = 0; i < parameterTypes.length; ++i) {
+                if (parameterTypes[i] != expectedTypes[i]) continue allMethods;
             }
+            return (Method) method;
         }
         throw new NoSuchMethodException("Cannot find matching method");
     }
 
-    public static Constructor<?> getDeclaredConstructor(Class<?> cls, Class<?>... clsArr) throws NoSuchMethodException {
-        for (Executable executable : getDeclaredMethods(cls)) {
-            if (executable instanceof Constructor) {
-                Class<?>[] parameterTypes = executable.getParameterTypes();
-                if (parameterTypes.length == clsArr.length) {
-                    for (int i = 0; i < clsArr.length; i++) {
-                        if (clsArr[i] == parameterTypes[i]) {
-                        }
-                    }
-                    return (Constructor) executable;
-                }
-                continue;
+    public static Constructor<?> getDeclaredConstructor(Class<?> clazz, Class<?>... parameterTypes) throws NoSuchMethodException {
+        List<Executable> methods = getDeclaredMethods(clazz);
+        allMethods:
+        for (Executable method : methods) {
+            if (!(method instanceof Constructor)) continue;
+            Class<?>[] expectedTypes = method.getParameterTypes();
+            if (expectedTypes.length != parameterTypes.length) continue;
+            for (int i = 0; i < parameterTypes.length; ++i) {
+                if (parameterTypes[i] != expectedTypes[i]) continue allMethods;
             }
+            return (Constructor<?>) method;
         }
         throw new NoSuchMethodException("Cannot find matching constructor");
     }
 
-    public static List<Field> getInstanceFields(Class<?> cls) {
-        if (cls.isPrimitive() || cls.isArray()) {
+    public static List<Field> getInstanceFields(Class<?> clazz) {
+        if (clazz.isPrimitive() || clazz.isArray()) return Collections.emptyList();
+        if (!instanceFieldHandleSupported) return getFieldsFromClassLoader(clazz, false);
+        return getFieldsFromMethodHandle(clazz, false);
+    }
+
+    private static List<Field> getFieldsFromMethodHandle(Class<?> clazz, boolean wantStatic) {
+        MethodHandle mh;
+        try {
+            Field stub = Helper.NeverCall.class.getDeclaredField(wantStatic ? "s" : "i");
+            stub.setAccessible(true);
+            mh = MethodHandles.lookup().unreflectGetter(stub);
+        } catch (IllegalAccessException | NoSuchFieldException e) {
             return Collections.emptyList();
         }
+        long fields = unsafe.getLong(clazz, wantStatic ? sFieldOffset : iFieldOffset);
+        if (fields == 0) return Collections.emptyList();
+        int numFields = unsafe.getInt(fields);
+        List<Field> list = new ArrayList<>(numFields);
+        for (int i = 0; i < numFields; i++) {
+            long field = fields + i * artFieldSize + artFieldBias;
+            unsafe.putLong(mh, artOffset, field);
+            Field member = MethodHandles.reflectAs(Field.class, mh);
+            if (Modifier.isStatic(member.getModifiers()) == wantStatic)
+                list.add(member);
+        }
+        return list;
+    }
+
+    private static List<Field> getFieldsFromClassLoader(Class<?> clazz, boolean wantStatic) {
         try {
-            Field declaredField = Helper.NeverCall.class.getDeclaredField("i");
-            declaredField.setAccessible(true);
-            MethodHandle methodHandleUnreflectGetter = MethodHandles.lookup().unreflectGetter(declaredField);
-            Unsafe unsafe2 = unsafe;
-            long j = unsafe2.getLong(cls, iFieldOffset);
-            if (j == 0) {
-                return Collections.emptyList();
-            }
-            int i = unsafe2.getInt(j);
-            ArrayList arrayList = new ArrayList(i);
-            for (int index2 = 0; index2 < i; index2++) {
-                unsafe.putLong(methodHandleUnreflectGetter, artOffset, (((long) index2) * artFieldSize) + j + artFieldBias);
-                Field field = (Field) MethodHandles.reflectAs(Field.class, methodHandleUnreflectGetter);
-                if (!Modifier.isStatic(field.getModifiers())) {
-                    arrayList.add(field);
+            ensureFieldOffsets();
+            Class<?> clonedClass = loadCloneClass(clazz);
+            Field[] fields = clonedClass.getDeclaredFields();
+            List<Field> list = new ArrayList<>(fields.length);
+            for (Field field : fields) {
+                unsafe.putObject(field, fieldDeclaringClassOffset, clazz);
+                if (unsafe.getObject(field, fieldTypeOffset) == clonedClass) {
+                    unsafe.putObject(field, fieldTypeOffset, clazz);
+                }
+                if (Modifier.isStatic(field.getModifiers()) == wantStatic) {
+                    list.add(field);
                 }
             }
-            return arrayList;
-        } catch (IllegalAccessException | NoSuchFieldException ignored) {
+            return list;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return Collections.emptyList();
         }
     }
 
-    public static List<Field> getStaticFields(Class<?> cls) {
-        if (cls.isPrimitive() || cls.isArray()) {
-            return Collections.emptyList();
+    private static Class<?> loadCloneClass(Class<?> clazz) throws ClassNotFoundException {
+        String className = clazz.getName();
+        for (String path : getFieldClassLoaderPaths()) {
+            try {
+                Class<?> clonedClass = getFieldClassLoader(path).loadClass(className);
+                if (clonedClass != clazz) return clonedClass;
+            } catch (ClassNotFoundException ignored) {
+            }
         }
+        throw new ClassNotFoundException(className);
+    }
+
+    private static List<String> getFieldClassLoaderPaths() {
+        String bootClassPath = CoreOjClassLoader.getBootClassPath();
+        ArrayList<String> paths = new ArrayList<>();
+        addFieldClassLoaderPath(paths, bootClassPath, "/system/framework/framework.jar");
+        for (String path : bootClassPath.split(":")) {
+            addFieldClassLoaderPath(paths, bootClassPath, path);
+        }
+        return paths;
+    }
+
+    private static void addFieldClassLoaderPath(ArrayList<String> paths, String bootClassPath, String path) {
+        if (path.isEmpty() || paths.contains(path)) return;
+        if (bootClassPath.equals(path)
+                || bootClassPath.startsWith(path + ":")
+                || bootClassPath.endsWith(":" + path)
+                || bootClassPath.contains(":" + path + ":")) {
+            paths.add(path);
+        }
+    }
+
+    public static List<Field> getStaticFields(Class<?> clazz) {
+        if (clazz.isPrimitive() || clazz.isArray()) return Collections.emptyList();
+        if (!staticFieldHandleSupported) return getFieldsFromClassLoader(clazz, true);
+        return getFieldsFromMethodHandle(clazz, true);
+    }
+
+    public static boolean setHiddenApiExemptions(String... signaturePrefixes) {
         try {
-            Field declaredField = Helper.NeverCall.class.getDeclaredField("s");
-            declaredField.setAccessible(true);
-            MethodHandle methodHandleUnreflectGetter = MethodHandles.lookup().unreflectGetter(declaredField);
-            Unsafe unsafe2 = unsafe;
-            long j = unsafe2.getLong(cls, sFieldOffset);
-            if (j == 0) {
-                return Collections.emptyList();
-            }
-            int i = unsafe2.getInt(j);
-            ArrayList arrayList = new ArrayList(i);
-            for (int index2 = 0; index2 < i; index2++) {
-                unsafe.putLong(methodHandleUnreflectGetter, artOffset, (((long) index2) * artFieldSize) + j + artFieldBias);
-                Field field = (Field) MethodHandles.reflectAs(Field.class, methodHandleUnreflectGetter);
-                if (Modifier.isStatic(field.getModifiers())) {
-                    arrayList.add(field);
-                }
-            }
-            return arrayList;
-        } catch (IllegalAccessException | NoSuchFieldException ignored) {
-            return Collections.emptyList();
+            Object runtime = invoke(VMRuntime.class, null, "getRuntime");
+            invoke(VMRuntime.class, runtime, "setHiddenApiExemptions", (Object) signaturePrefixes);
+            return true;
+        } catch (ReflectiveOperationException e) {
+            Log.w(TAG, "setHiddenApiExemptions", e);
+            return false;
         }
+    }
+
+    public static boolean addHiddenApiExemptions(String... signaturePrefixes) {
+        Helper.signaturePrefixes.addAll(Arrays.asList(signaturePrefixes));
+        String[] strings = new String[Helper.signaturePrefixes.size()];
+        Helper.signaturePrefixes.toArray(strings);
+        return setHiddenApiExemptions(strings);
+    }
+
+    public static boolean clearHiddenApiExemptions() {
+        Helper.signaturePrefixes.clear();
+        return setHiddenApiExemptions();
     }
 }
