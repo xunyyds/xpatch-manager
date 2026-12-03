@@ -29,33 +29,6 @@ public class CoreEntry {
         }
     }
 
-    public static ClassLoader dynamicClassLoader() {
-        if (!AppEnv.dynamicMode) {
-            return null;
-        }
-        String source = AppEnv.source_apk_path;
-        if (source == null || source.length() == 0) {
-            return null;
-        }
-        ClassLoader loader = AppEnv.dynamicLoader;
-        if (loader != null) {
-            return loader;
-        }
-        synchronized (CoreEntry.class) {
-            loader = AppEnv.dynamicLoader;
-            if (loader == null) {
-                try {
-                    loader = new dalvik.system.PathClassLoader(source, ClassLoader.getSystemClassLoader());
-                } catch (Throwable th) {
-                    Log.d("XPatch", "动态类加载器不可用：" + source + "（" + th + "）");
-                    return null;
-                }
-                AppEnv.dynamicLoader = loader;
-            }
-        }
-        return loader;
-    }
-
     private static boolean isIsolatedProcess() {
         try {
             if (Process.isIsolated()) {

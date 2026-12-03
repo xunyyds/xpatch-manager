@@ -12,7 +12,6 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
-import android.util.ArrayMap;
 import android.util.Log;
 import android.widget.Toast;
 import dalvik.system.BaseDexClassLoader;
@@ -51,7 +50,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.json.JSONArray;
@@ -88,10 +86,6 @@ public class XpInit {
     private static final String PRIVATE_CRASH_DIR = "xpatch-crash";
     private static final int MODULE_CRASH_THRESHOLD = 3;
     private static final long MODULE_PENDING_MAX_AGE_MILLIS = 24L * 60L * 60L * 1000L;
-
-    static Object activityThread;
-    static LoadedApk loadedApk;
-    static ApplicationInfo selfApplicationInfo;
 
     private static boolean signBypassInstalled = false;
     private static volatile boolean started = false;
@@ -165,17 +159,6 @@ public class XpInit {
             @Override
             public void run() throws Throwable {
                 installSignBypass();
-            }
-        });
-        runStep("switchClassLoader", failed, new Step() {
-            @Override
-            public void run() throws Throwable {
-                if (!AppEnv.dynamicMode) {
-                    return;
-                }
-                getApplicationInfo();
-                initClassLoaderInject();
-                XpHook.log0(TAG, "切换应用成功");
             }
         });
         runStep("injectFileProviderDex", failed, new Step() {
@@ -615,116 +598,6 @@ public class XpInit {
         }
     }
 
-    private static void initClassLoaderInject() throws Exception {
-        if (selfApplicationInfo == null) {
-            getApplicationInfo();
-        }
-        String redirect = AppEnv.source_apk_path;
-        if (redirect == null || redirect.length() == 0) {
-            XpHook.log0(TAG, "动态模式跳过 classloader 切换：没有原包路径");
-            return;
-        }
-        Field boundApplicationField = findObjectField(
-                Class.forName("android.app.ActivityThread"), "mBoundApplication");
-        boundApplicationField.setAccessible(true);
-        Object boundApplication = boundApplicationField.get(activityThread);
-        Field packageInfoField = findObjectField(
-                Class.forName("android.app.ActivityThread$ActivityClientRecord"), "packageInfo");
-        packageInfoField.setAccessible(true);
-        ArrayMap<Object, Object> activities = (ArrayMap<Object, Object>) getObjectField(activityThread, "mActivities");
-        Map packages = (Map) getObjectField(activityThread, "mPackages");
-        final String previousSourceDir = selfApplicationInfo.sourceDir;
-        final String previousPublicSourceDir = selfApplicationInfo.publicSourceDir;
-        final Object previousPackage = packages.get(selfApplicationInfo.packageName);
-        final Context previousAppContext = AppEnv.appContext;
-        final ClassLoader previousAppClassLoader = AppEnv.appClassLoader;
-        final ClassLoader previousDynamicLoader = AppEnv.dynamicLoader;
-        final LoadedApk previousLoadedApk = loadedApk;
-        LoadedApk loadedApk2;
-        Context newAppContext;
-        ClassLoader newAppClassLoader;
-        try {
-            selfApplicationInfo.sourceDir = redirect;
-            selfApplicationInfo.publicSourceDir = redirect;
-            packages.remove(selfApplicationInfo.packageName);
-            loadedApk2 = (LoadedApk) HiddenApiBypass.invoke(Class.forName("android.app.ActivityThread"),
-                    activityThread, "getPackageInfoNoCheck", selfApplicationInfo,
-                    getObjectField(boundApplication, "compatInfo"));
-            if (loadedApk2 == null) {
-                throw new IllegalStateException("getPackageInfoNoCheck 返回 null（原包=" + redirect + "）");
-            }
-            newAppClassLoader = (ClassLoader) getObjectField(loadedApk2, "mClassLoader");
-            if (newAppClassLoader == null) {
-                newAppClassLoader = forceClassLoader(loadedApk2);
-            }
-            if (newAppClassLoader == null) {
-                throw new IllegalStateException("新 LoadedApk.mClassLoader 为 null（原包=" + redirect + "）");
-            }
-            verifyLoaderCanLoadHost(newAppClassLoader, redirect);
-            newAppContext = (Context) HiddenApiBypass.invoke(Class.forName("android.app.ContextImpl"),
-                    null, "createAppContext", activityThread, loadedApk2);
-            if (newAppContext == null) {
-                throw new IllegalStateException("ContextImpl.createAppContext 返回 null（原包=" + redirect + "）");
-            }
-            XpHook.log0(TAG, "从以下路径加载：" + selfApplicationInfo.sourceDir);
-        } catch (Throwable th) {
-            selfApplicationInfo.sourceDir = previousSourceDir;
-            selfApplicationInfo.publicSourceDir = previousPublicSourceDir;
-            if (previousPackage != null) {
-                packages.put(selfApplicationInfo.packageName, previousPackage);
-            } else {
-                packages.remove(selfApplicationInfo.packageName);
-            }
-            throw th instanceof Exception ? (Exception) th : new RuntimeException(th);
-        }
-        final LoadedApk targetLoadedApk = loadedApk2;
-        boolean switched = false;
-        try {
-            activities.forEach(new BiConsumer<Object, Object>() {
-                @Override
-                public void accept(Object key, Object activityClientRecord) {
-                    if (activityClientRecord != null) {
-                        try {
-                            packageInfoField.set(activityClientRecord, targetLoadedApk);
-                        } catch (IllegalAccessException e) {
-                            throw new RuntimeException(e);
-                        }
-                    }
-                }
-            });
-            if (loadedApk != null) {
-                switchField(loadedApk2, loadedApk, "mBaseClassLoader");
-                switchField(loadedApk2, loadedApk, "mClassLoader");
-                switchField(loadedApk2, loadedApk, "mDefaultClassLoader");
-            }
-            setFieldValue(boundApplication, "info", loadedApk2);
-            AppEnv.appContext = newAppContext;
-            AppEnv.appClassLoader = newAppClassLoader;
-            AppEnv.dynamicLoader = newAppClassLoader;
-            loadedApk = loadedApk2;
-            switched = true;
-        } finally {
-            selfApplicationInfo.sourceDir = previousSourceDir;
-            selfApplicationInfo.publicSourceDir = previousPublicSourceDir;
-            if (!switched) {
-                AppEnv.appContext = previousAppContext;
-                AppEnv.appClassLoader = previousAppClassLoader;
-                AppEnv.dynamicLoader = previousDynamicLoader;
-                loadedApk = previousLoadedApk;
-                if (previousPackage != null) {
-                    packages.put(selfApplicationInfo.packageName, previousPackage);
-                } else {
-                    packages.remove(selfApplicationInfo.packageName);
-                }
-                try {
-                    setFieldValue(boundApplication, "info", previousLoadedApk);
-                } catch (Throwable th) {
-                    XpHook.log0(TAG, "回滚 mBoundApplication.info 失败：" + Log.getStackTraceString(th));
-                }
-            }
-        }
-    }
-
     private static void createAppContext() {
         if (AppEnv.appContext != null) {
             return;
@@ -743,83 +616,6 @@ public class XpInit {
             AppEnv.appContext = (Context) declaredMethod.invoke(null, objInvoke, target);
         } catch (Exception e) {
             throw new ExceptionInInitializerError("XPatch 初始化失败!!!\n" + e);
-        }
-    }
-
-    private static void setFieldValue(Object obj, String str, Object target) {
-        try {
-            Field fieldFindObjectField = findObjectField(obj.getClass(), str);
-            fieldFindObjectField.setAccessible(true);
-            fieldFindObjectField.set(obj, target);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    private static void verifyLoaderCanLoadHost(ClassLoader loader, String redirect) {
-        String className = null;
-        try {
-            className = AppEnv.baseApp == null ? null : AppEnv.baseApp.className;
-        } catch (Throwable ignored) {
-        }
-        if (className == null || className.length() == 0) {
-            XpHook.log0(TAG, "宿主未声明 Application 类，跳过切换前的加载校验");
-            return;
-        }
-        try {
-            Class.forName(className, false, loader);
-            XpHook.log0(TAG, "切换前校验通过：新 classloader 能加载宿主 Application " + className);
-        } catch (Throwable th) {
-            throw new IllegalStateException("新 classloader 加载不了宿主 Application " + className
-                    + "（原包=" + redirect + "，可能不是完整原始包）", th);
-        }
-    }
-
-    private static ClassLoader forceClassLoader(LoadedApk loadedApk) {
-        try {
-            Object loader = HiddenApiBypass.invoke(LoadedApk.class, loadedApk, "getClassLoader", new Class[0]);
-            if (loader instanceof ClassLoader) {
-                return (ClassLoader) loader;
-            }
-        } catch (Throwable th) {
-            XpHook.log0(TAG, "LoadedApk.getClassLoader 调用失败：" + Log.getStackTraceString(th));
-        }
-        try {
-            java.lang.reflect.Method method = LoadedApk.class.getMethod("getClassLoader", new Class[0]);
-            Object loader = method.invoke(loadedApk, new Object[0]);
-            if (loader instanceof ClassLoader) {
-                return (ClassLoader) loader;
-            }
-        } catch (Throwable th) {
-            XpHook.log0(TAG, "反射 getClassLoader 失败：" + Log.getStackTraceString(th));
-        }
-        return null;
-    }
-
-    private static void switchField(Object obj, Object target, String str) {
-        try {
-            Field fieldFindObjectField = findObjectField(obj.getClass(), str);
-            fieldFindObjectField.setAccessible(true);
-            fieldFindObjectField.set(target, fieldFindObjectField.get(obj));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    private static void getApplicationInfo() {
-        try {
-            activityThread = HiddenApiBypass.getDeclaredMethod(Class.forName("android.app.ActivityThread"), "currentActivityThread", new Class[0]).invoke(null, new Object[0]);
-            Field fieldFindObjectField = findObjectField(Class.forName("android.app.ActivityThread"), "mBoundApplication");
-            fieldFindObjectField.setAccessible(true);
-            Object obj = fieldFindObjectField.get(activityThread);
-            Field fieldFindObjectField2 = findObjectField(obj.getClass(), "info");
-            fieldFindObjectField2.setAccessible(true);
-            loadedApk = (LoadedApk) fieldFindObjectField2.get(obj);
-            Field fieldFindObjectField3 = findObjectField(obj.getClass(), "appInfo");
-            fieldFindObjectField3.setAccessible(true);
-            selfApplicationInfo = (ApplicationInfo) fieldFindObjectField3.get(obj);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
         }
     }
 
@@ -903,7 +699,6 @@ public class XpInit {
                 ? jSONObject.optString("app_component_name", "") : "";
         int bypassType = SignBypass.normalizeType(jSONObject.optInt("bypass_sign_type"));
         int coreVer = jSONObject.optInt("ver");
-        boolean dynamicMode = jSONObject.optBoolean("dynamic_mode");
         long realVersionCode = jSONObject.optLong("real_version_code", -1L);
         boolean fileProvider = jSONObject.optBoolean("file_provider");
         String buildNonce = jSONObject.optString("build_nonce", "");
@@ -923,7 +718,6 @@ public class XpInit {
         AppEnv.baseApp.appComponentFactory = appComponentName;
         AppEnv.sign_bypass_type = bypassType;
         AppEnv.core_ver = coreVer;
-        AppEnv.dynamicMode = dynamicMode;
         AppEnv.read_version_code = realVersionCode;
         AppEnv.fileProvider = fileProvider;
         AppEnv.buildNonce = buildNonce;
@@ -1141,6 +935,10 @@ public class XpInit {
     }
 
     private static void initModules() throws Exception {
+        if (AppEnv.appContext == null) {
+            XpHook.log0(TAG, "模块初始化跳过：app context（createAppContext 步骤）未就绪");
+            return;
+        }
         AppEnv.modules = new RemoteModuleProvider(AppEnv.appContext).getModules();
         handleModuleStartupCrashes(AppEnv.modules);
         boolean changedPath = false;

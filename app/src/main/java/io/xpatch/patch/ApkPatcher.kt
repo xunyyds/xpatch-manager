@@ -1572,7 +1572,6 @@ class ApkPatcher(private val context: Context) {
         json.put("ver", RUNTIME_VERSION)
         json.put("build_nonce", nonce())
         json.put("bypass_sign_type", options.bypassLevel)
-        json.put("dynamic_mode", false)
         json.put("file_provider", false)
         json.put("manager_package", context.packageName)
         json.put("real_version_code", info?.longVersionCode ?: 0L)

@@ -169,15 +169,6 @@ public class ModuleLoader {
         }
     }
 
-    private static void injectWrapperDexes(ClassLoader classLoader, String[] strArr) throws Exception {
-        for (String str : strArr) {
-            injectWrapperDex(classLoader, str);
-        }
-    }
-
-    private static void injectWrapperDex(ClassLoader classLoader, String str) throws Exception {
-    }
-
     private static byte[] getWrapperDexBytes(String str) throws Exception {
         Map<String, byte[]> map = WRAPPER_DEX_CACHE;
         synchronized (map) {

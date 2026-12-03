@@ -8,9 +8,14 @@ import io.xpatch.hook.XpHook;
 public class CoreEntry {
     public static void InitHookCore() throws Exception {
         String path = XpHelper.extractSo("hook_core.so");
-        System.load(path);
-        NativeHookBridge.disableProfileSaver();
-        new File(path).delete();
+        try {
+            System.load(path);
+            NativeHookBridge.disableProfileSaver();
+        } finally {
+            if (path != null && path.length() > 0) {
+                new File(path).delete();
+            }
+        }
         XpHook.setXpHook(new HookBridge.HookApi());
     }
 }

@@ -13,12 +13,10 @@ public class AppEnv {
     public static final String SIG_MODE_DEEP = "deep";
 
     public static ClassLoader appClassLoader = null;
-    public static ClassLoader dynamicLoader = null;
     public static Context appContext = null;
     public static ApplicationInfo baseApp = null;
     public static String buildNonce = null;
     public static int core_ver = 1;
-    public static boolean dynamicMode = false;
     public static boolean fileProvider = false;
     public static byte[] fileProviderDex;
     public static ClassLoader hook_core_cl = null;
@@ -39,9 +37,4 @@ public class AppEnv {
     public static String signing_details = null;
 
     public static String managerPackage = "io.xpatch";
-
-
-    public static boolean isInMainProc() {
-        return processName.equals(packageName);
-    }
 }
