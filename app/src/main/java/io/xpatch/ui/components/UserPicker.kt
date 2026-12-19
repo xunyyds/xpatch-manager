@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import io.xpatch.data.UserDirectory
 import io.xpatch.data.XpUser
 import io.xpatch.ui.theme.IconSize
@@ -85,10 +87,10 @@ internal fun UserTargetRows(
             }
             if (user.id == current) {
                 Text(
-                    "当前",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+                        stringResource(R.string.user_picker_current),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
             }
         }
     }
@@ -106,10 +108,10 @@ internal fun UserTargetDialog(
     val needsManager = working.any { it != current }
     XPatchDialog(
         onDismiss = onDismiss,
-        title = "安装到",
+        title = stringResource(R.string.user_picker_install_to),
         actions = listOf(
-            DialogAction("取消") { onDismiss() },
-            DialogAction("完成") { onConfirm(working) },
+            DialogAction(stringResource(R.string.user_picker_cancel)) { onDismiss() },
+            DialogAction(stringResource(R.string.sheet_done)) { onConfirm(working) },
         ),
     ) {
         Column {
@@ -119,10 +121,10 @@ internal fun UserTargetDialog(
             if (needsManager) {
                 Spacer(Modifier.height(Space.s))
                 Text(
-                    "将同时安装管理器到目标用户",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+                        stringResource(R.string.user_picker_install_manager_note),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
             }
         }
     }

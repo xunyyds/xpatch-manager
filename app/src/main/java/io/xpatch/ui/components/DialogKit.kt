@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import io.xpatch.ui.theme.DialogMetrics
 import io.xpatch.ui.theme.IconSize
 import io.xpatch.ui.theme.Radius
@@ -149,7 +151,7 @@ internal fun XpDiagnosticDialog(
         actions = buildList {
             if (!technicalDetail.isNullOrBlank() || !code.isNullOrBlank()) {
                 add(
-                    DialogAction("复制诊断") {
+                    DialogAction(stringResource(R.string.dialog_copy_diagnostic)) {
                         scope.launch {
                             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("XPatch", copyPayload)))
                             onCopied?.invoke()
@@ -157,7 +159,7 @@ internal fun XpDiagnosticDialog(
                     },
                 )
             }
-            add(DialogAction("关闭", onClick = onDismiss))
+            add(DialogAction(stringResource(R.string.dialog_close), onClick = onDismiss))
         },
     ) {
         if (!code.isNullOrBlank()) {
@@ -184,7 +186,7 @@ internal fun XpDiagnosticDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (expanded) "收起技术详情" else "查看技术详情",
+                    text = if (expanded) stringResource(R.string.dialog_collapse_details) else stringResource(R.string.dialog_view_details),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),

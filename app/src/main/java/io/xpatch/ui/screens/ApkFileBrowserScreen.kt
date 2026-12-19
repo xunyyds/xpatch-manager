@@ -46,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -159,7 +161,7 @@ internal fun ApkFileBrowserScreen(
             ) {
                 bookmarks.forEach { dir ->
                     XpChip(
-                        text = bookmarkLabel(dir),
+                        text = bookmarkLabel(context, dir),
                         selected = current.absolutePath == dir.absolutePath,
                         onClick = { current = dir },
                         selectedContainer = MiuixTheme.colorScheme.tertiaryContainer,
@@ -172,25 +174,25 @@ internal fun ApkFileBrowserScreen(
         SearchField(
             value = query,
             onValueChange = { query = it },
-            placeholder = "搜索目录中的 APK",
+            placeholder = stringResource(R.string.apk_browser_search_placeholder),
         )
 
         if (!granted) {
             XpBanner(
                 icon = Icons.Rounded.Key,
                 title = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    "缺少「所有文件访问」"
+                    stringResource(R.string.apk_browser_missing_all_files)
                 } else {
-                    "缺少存储权限"
+                    stringResource(R.string.apk_browser_missing_storage)
                 },
-                subtitle = "授权后可浏览内部存储目录",
+                subtitle = stringResource(R.string.apk_browser_authorize_subtitle),
                 onClick = requestStorageAccess,
                 modifier = Modifier
                     .padding(horizontal = PagePad.gutter)
                     .padding(top = Space.xs, bottom = Space.s),
                 accent = MiuixTheme.colorScheme.onSecondaryContainer,
                 accentContainer = MiuixTheme.colorScheme.secondaryContainer,
-                primaryActionLabel = "去授权",
+                primaryActionLabel = stringResource(R.string.apk_browser_go_authorize),
                 onPrimaryAction = requestStorageAccess,
             )
         }
@@ -201,21 +203,16 @@ internal fun ApkFileBrowserScreen(
         ) {
             val data = snapshot
             if (data == null) {
-                item { BusyRow("正在读取目录…") }
+                item { BusyRow(stringResource(R.string.apk_browser_reading_dir)) }
                 return@LazyColumn
             }
 
             if (!data.readable) {
                 item {
-                    EmptyState("无法读取该目录", icon = Icons.Rounded.Folder) {
+                    EmptyState(stringResource(R.string.apk_browser_cannot_read_dir), icon = Icons.Rounded.Folder) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                            XpCompactButton(text = "去授权", onClick = requestStorageAccess)
-                            XpCompactButton(
-                                text = "默认目录",
-                                onClick = { current = defaultDir },
-                                container = MiuixTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MiuixTheme.colorScheme.onSurface,
-                            )
+                            XpCompactButton(text = stringResource(R.string.apk_browser_go_authorize), onClick = requestStorageAccess)
+                            XpCompactButton(text = stringResource(R.string.apk_browser_default_dir), onClick = { current = defaultDir }, container = MiuixTheme.colorScheme.surfaceContainerHigh, contentColor = MiuixTheme.colorScheme.onSurface),
                         }
                     }
                 }
@@ -230,7 +227,7 @@ internal fun ApkFileBrowserScreen(
             }
 
             if (dirs.isNotEmpty()) {
-                item { GroupHeader("文件夹") }
+                item { GroupHeader(stringResource(R.string.apk_browser_folder_header)) }
                 item {
                     MiuixCard(
                         modifier = Modifier
@@ -240,7 +237,7 @@ internal fun ApkFileBrowserScreen(
                         dirs.forEach { entry ->
                             BrowserRow(
                                 title = entry.file.name,
-                                subtitle = "文件夹",
+                                subtitle = stringResource(R.string.apk_browser_subtitle_folder),
                                 isDir = true,
                                 onClick = { current = entry.file },
                             )
@@ -250,7 +247,7 @@ internal fun ApkFileBrowserScreen(
             }
 
             if (apks.isNotEmpty()) {
-                item { GroupHeader("APK 文件") }
+                item { GroupHeader(stringResource(R.string.apk_browser_apk_header)) }
                 item {
                     MiuixCard(
                         modifier = Modifier
@@ -273,7 +270,7 @@ internal fun ApkFileBrowserScreen(
             if (dirs.isEmpty() && apks.isEmpty()) {
                 item {
                     EmptyState(
-                        text = if (keyword.isEmpty()) "无子文件夹或 APK 文件" else "无匹配「$keyword」的文件",
+                        text = if (keyword.isEmpty()) stringResource(R.string.apk_browser_no_items) else stringResource(R.string.apk_browser_no_match, keyword),
                         icon = Icons.Rounded.Folder,
                     )
                 }
@@ -303,7 +300,7 @@ private fun PathCard(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "当前目录",
+                    stringResource(R.string.apk_browser_current_dir),
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -319,7 +316,7 @@ private fun PathCard(
             IconButton(onClick = onToggleBookmark) {
                 Icon(
                     if (bookmarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                    contentDescription = if (bookmarked) "取消书签" else "添加书签",
+                    contentDescription = if (bookmarked) stringResource(R.string.apk_browser_remove_bookmark) else stringResource(R.string.apk_browser_add_bookmark),
                     tint = if (bookmarked) MiuixTheme.colorScheme.primary
                     else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(IconSize.medium),
@@ -329,7 +326,7 @@ private fun PathCard(
                 IconButton(onClick = onUp) {
                     Icon(
                         Icons.Rounded.ArrowUpward,
-                        contentDescription = "上级目录",
+                        contentDescription = stringResource(R.string.apk_browser_up_dir),
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(IconSize.medium),
                     )
@@ -338,7 +335,7 @@ private fun PathCard(
             IconButton(onClick = onRefresh) {
                 Icon(
                     Icons.Rounded.Refresh,
-                    contentDescription = "刷新",
+                    contentDescription = stringResource(R.string.apk_browser_refresh),
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(IconSize.medium),
                 )
@@ -435,9 +432,9 @@ private fun saveBookmarks(context: Context, bookmarks: List<File>) {
         .apply()
 }
 
-private fun bookmarkLabel(dir: File): String {
+private fun bookmarkLabel(context: Context, dir: File): String {
     @Suppress("DEPRECATION")
     val root = Environment.getExternalStorageDirectory()
-    if (dir.absolutePath == root.absolutePath) return "内部存储"
+    if (dir.absolutePath == root.absolutePath) return context.getString(R.string.apk_browser_internal_storage)
     return dir.name.ifBlank { ApkFileCatalog.displayPath(dir) }
 }

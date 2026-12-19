@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import io.xpatch.data.RestartCenter
 import io.xpatch.data.UserDirectory
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -58,7 +60,7 @@ internal fun RestartListRows(
                     ),
                 ) {
                     Text(
-                        text = "重启",
+                        text = stringResource(R.string.home_banner_restart),
                     )
                 }
             }

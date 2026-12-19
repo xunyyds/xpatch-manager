@@ -44,7 +44,9 @@ import io.xpatch.data.SignatureStore
 import io.xpatch.data.UserDirectory
 import io.xpatch.data.XpUser
 import io.xpatch.patch.PatchOptions
+import io.xpatch.R
 import io.xpatch.ui.components.AppIcon
+import androidx.compose.ui.res.stringResource
 import io.xpatch.ui.components.DialogAction
 import io.xpatch.ui.components.SettingGroup
 import io.xpatch.ui.components.SettingItem
@@ -81,31 +83,31 @@ internal const val NO_SIGN_ID = "__no_sign__"
 private val NO_SIGN_PROFILE = SignatureStore.Profile(id = NO_SIGN_ID, name = "不签名", kind = SignatureStore.Kind.BUILTIN)
 
 private data class BypassMode(
-    val key: String,
-    val name: String,
-    val desc: String,
-    val sigMode: String,
-    val bypassLevel: Int,
-)
+	    val key: String,
+	    val nameKey: Int,
+	    val descKey: Int,
+	    val sigMode: String,
+	    val bypassLevel: Int,
+	)
 
-private val BYPASS_MODES = listOf(
-    BypassMode("none", "None（关闭）", "不安装签名伪装", SettingsStore.SIG_MODE_OFF, 3),
-    BypassMode("nosource", "无 source（Java 过签）", "只覆盖 Java 签名查询", SettingsStore.SIG_MODE_JAVA, 0),
-    BypassMode("basic", "Basic（Java 层）", "Java 层伪装（默认）", SettingsStore.SIG_MODE_JAVA, 3),
-    BypassMode("strict", "Strict（+ 严格校验）", "额外拦截严格签名查询", SettingsStore.SIG_MODE_JAVA, 2),
-    BypassMode("plt", "PLT（GOT 重定向，实验性）", "改写已加载库的 GOT 槽", SettingsStore.SIG_MODE_JAVA, 4),
-    BypassMode("file", "File（+ 文件层）", "伪造按路径读取字节", SettingsStore.SIG_MODE_JAVA_FILE, 2),
-    BypassMode("seccomp", "Seccomp（native 重定向）", "原生层重定向读取", SettingsStore.SIG_MODE_JAVA, 1),
-    BypassMode("extreme", "Extreme（最高档）", "三层叠加覆盖", SettingsStore.SIG_MODE_DEEP, 3),
-)
+	private val BYPASS_MODES = listOf(
+	    BypassMode("none", R.string.config_bypass_none_name, R.string.config_bypass_none_desc, SettingsStore.SIG_MODE_OFF, 3),
+	    BypassMode("nosource", R.string.config_bypass_nosource_name, R.string.config_bypass_nosource_desc, SettingsStore.SIG_MODE_JAVA, 0),
+	    BypassMode("basic", R.string.config_bypass_basic_name, R.string.config_bypass_basic_desc, SettingsStore.SIG_MODE_JAVA, 3),
+	    BypassMode("strict", R.string.config_bypass_strict_name, R.string.config_bypass_strict_desc, SettingsStore.SIG_MODE_JAVA, 2),
+	    BypassMode("plt", R.string.config_bypass_plt_name, R.string.config_bypass_plt_desc, SettingsStore.SIG_MODE_JAVA, 4),
+	    BypassMode("file", R.string.config_bypass_file_name, R.string.config_bypass_file_desc, SettingsStore.SIG_MODE_JAVA_FILE, 2),
+	    BypassMode("seccomp", R.string.config_bypass_seccomp_name, R.string.config_bypass_seccomp_desc, SettingsStore.SIG_MODE_JAVA, 1),
+	    BypassMode("extreme", R.string.config_bypass_extreme_name, R.string.config_bypass_extreme_desc, SettingsStore.SIG_MODE_DEEP, 3),
+	)
 
 private fun bypassModeKey(sigMode: String, bypassLevel: Int): String? =
     BYPASS_MODES.firstOrNull { it.sigMode == sigMode && it.bypassLevel == bypassLevel }?.key
 
-private fun hookCoreDesc(core: HookCore): String = when (core) {
-    HookCore.XPLANT -> "默认引擎，兼容性最佳"
-    HookCore.NOINLINE -> "保守内联优化"
-    HookCore.PINE -> "备选引擎"
+private fun hookCoreDesc(context: android.content.Context, core: HookCore): String = when (core) {
+    HookCore.XPLANT -> context.getString(R.string.config_hook_xplant)
+    HookCore.NOINLINE -> context.getString(R.string.config_hook_noinline)
+    HookCore.PINE -> context.getString(R.string.config_hook_pine)
 }
 
 @Composable
@@ -152,7 +154,7 @@ internal fun ConfigScreen(
     }
     val bypassKey = bypassModeKey(sigMode, bypass)
     val bypassMode = BYPASS_MODES.firstOrNull { it.key == bypassKey }
-    val bypassTitle = bypassMode?.name ?: "自定义"
+    val bypassTitle = bypassMode?.let { stringResource(it.nameKey) } ?: stringResource(R.string.config_bypass_custom)
     val installedName = when (target) {
         is PatchTarget.Installed -> target.app.versionName
         is PatchTarget.FromFile -> target.versionName
@@ -226,7 +228,7 @@ internal fun ConfigScreen(
             scope.launch {
                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("XPatch", packageName)))
             }
-            showMessage("已复制 " + packageName)
+            showMessage(stringResource(R.string.config_copied_package, packageName))
         }
         LazyColumn(
             Modifier.weight(1f),
@@ -247,14 +249,14 @@ internal fun ConfigScreen(
                                         ClipEntry(ClipData.newPlainText("XPatch", reusable.apkPath)),
                                     )
                                 }
-                                showMessage("已复制产物路径")
+                                showMessage(stringResource(R.string.config_copied_artifact_path))
                             }
                             .padding(horizontal = PagePad.content, vertical = Space.m),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "已打包过相同配置 · " + formatDateTime(reusable.time) + " · " + readableSize(reusable.apkSize),
+                                stringResource(R.string.config_reusable_artifact, formatDateTime(reusable.time), readableSize(reusable.apkSize)),
                                 style = MiuixTheme.textStyles.body2,
                                 fontWeight = FontWeight.Medium,
                                 color = MiuixTheme.colorScheme.onSurface,
@@ -274,7 +276,7 @@ internal fun ConfigScreen(
                         }
                         Spacer(Modifier.width(Space.s))
                         XpCompactButton(
-                            text = "复用",
+                            text = stringResource(R.string.config_reuse),
                             onClick = { onReuse(reusable) },
                         )
                     }
@@ -285,7 +287,7 @@ internal fun ConfigScreen(
                     if (users.size > 1) {
                         Box {
                             SettingItem(
-                                title = "安装到",
+                                title = stringResource(R.string.config_install_to),
                                 value = userTargetText(targetUsers),
                                 arrow = true,
                                 onClick = { userMenuOpen = true },
@@ -317,7 +319,7 @@ internal fun ConfigScreen(
                     }
                     Box {
                         SettingItem(
-                            title = "Hook 核心",
+                            title = stringResource(R.string.config_hook_core_title),
                             value = hookCore.label,
                             arrow = true,
                             onClick = { hookMenuOpen = true },
@@ -329,7 +331,7 @@ internal fun ConfigScreen(
                             ListPopupColumn {
                                 HookCore.entries.forEachIndexed { index, entry ->
                                     DropdownImpl(
-                                        item = DropdownItem(text = entry.label, summary = hookCoreDesc(entry)),
+                                        item = DropdownItem(text = entry.label, summary = hookCoreDesc(context, entry)),
                                         optionSize = HookCore.entries.size,
                                         isSelected = entry == hookCore,
                                         index = index,
@@ -344,7 +346,7 @@ internal fun ConfigScreen(
                     }
                     Box {
                         SettingItem(
-                            title = "过签方案",
+                            title = stringResource(R.string.config_sign_bypass_title),
                             value = bypassTitle,
                             arrow = true,
                             onClick = { bypassMenuOpen = true },
@@ -356,8 +358,8 @@ internal fun ConfigScreen(
                             ListPopupColumn {
                                 BYPASS_MODES.forEachIndexed { index, mode ->
                                     DropdownImpl(
-                                        item = DropdownItem(text = mode.name, summary = mode.desc),
-                                        optionSize = BYPASS_MODES.size,
+                                    item = DropdownItem(text = stringResource(mode.nameKey), summary = stringResource(mode.descKey)),
+                                    optionSize = BYPASS_MODES.size,
                                         isSelected = mode.key == bypassKey,
                                         index = index,
                                         onSelectedIndexChange = {
@@ -390,31 +392,31 @@ internal fun ConfigScreen(
             item {
                 AnimatedVisibility(visible = moreExpanded) {
                     Column {
-                        SettingGroup("版本信息") {
+                        SettingGroup(stringResource(R.string.config_version_info)) {
                             VersionRow(
-                                title = "版本名",
-                                placeholder = if (installedName.isBlank()) "保持原值" else installedName,
+                                title = stringResource(R.string.config_version_name),
+                                placeholder = if (installedName.isBlank()) stringResource(R.string.config_keep_original) else installedName,
                                 value = versionName,
                                 onValueChange = { versionName = it },
                             )
                             VersionRow(
-                                title = "版本号",
-                                placeholder = if (installedCode > 0) installedCode.toString() else "保持原值",
+                                title = stringResource(R.string.config_version_code),
+                                placeholder = if (installedCode > 0) installedCode.toString() else stringResource(R.string.config_keep_original),
                                 value = versionCode,
                                 onValueChange = { versionCode = it.filter { ch -> ch.isDigit() } },
                                 digitsOnly = true,
                             )
                         }
-                        SettingGroup("打包选项") {
+                        SettingGroup(stringResource(R.string.config_packaging_options)) {
                             SettingSwitchItem(
-                                title = "文件提供器",
-                                subtitle = "注入 DocumentsProvider 访问组件",
+                                title = stringResource(R.string.config_file_provider),
+                                subtitle = stringResource(R.string.config_file_provider_sub),
                                 checked = fileProvider,
                                 onCheckedChange = { fileProvider = it },
                             )
                             SettingSwitchItem(
-                                title = "注入路径混淆",
-                                subtitle = "抹掉 xp/* 条目名与清单类名",
+                                title = stringResource(R.string.config_path_obfuscation),
+                                subtitle = stringResource(R.string.config_path_obfuscation_sub),
                                 checked = injectObfuscate,
                                 onCheckedChange = { on ->
                                     injectObfuscate = on
@@ -423,8 +425,8 @@ internal fun ConfigScreen(
                             )
                             if (injectObfuscate) {
                                 SettingSwitchItem(
-                                    title = "保留模块崩溃通知权限",
-                                    subtitle = "保留权限声明以接收闪退通知",
+                                    title = stringResource(R.string.config_keep_crash_permission),
+                                    subtitle = stringResource(R.string.config_keep_crash_permission_sub),
                                     checked = injectKeepCrashPermission,
                                     onCheckedChange = { on ->
                                         injectKeepCrashPermission = on
@@ -433,13 +435,13 @@ internal fun ConfigScreen(
                                 )
                             }
                             SettingSwitchItem(
-                                title = "强行覆盖安装",
-                                subtitle = "签名不一致时保留数据重装（需 Shizuku）",
+                                title = stringResource(R.string.config_force_overlay_install),
+                                subtitle = stringResource(R.string.config_force_overlay_install_sub),
                                 checked = forceOverwrite,
                                 onCheckedChange = { on ->
                                     if (on && !forceOverwriteReady) {
                                         forceOverwriteError = forceOverwriteBlockReason.ifBlank {
-                                            "当前环境不支持强行覆盖安装"
+                                            context.getString(R.string.config_force_overlay_not_supported)
                                         }
                                     } else {
                                         forceOverwrite = on
@@ -456,7 +458,7 @@ internal fun ConfigScreen(
             }
         }
         if (estimatedSize > 0L) {
-            NoteText("预计大小：" + readableSize(estimatedSize) + "+")
+            NoteText(stringResource(R.string.config_estimated_size, readableSize(estimatedSize)))
         }
         StartButton(busy) {
             if (reusable != null) {
@@ -469,7 +471,7 @@ internal fun ConfigScreen(
 
     forceOverwriteError?.let { reason ->
         XpDiagnosticDialog(
-            title = "无法开启强行覆盖安装",
+            title = stringResource(R.string.config_cannot_force_overlay),
             summary = reason,
             code = "ENV-SHIZUKU",
             technicalDetail = "ForceOverwrite requires active Shizuku binder permission.\nBlockReason: $reason",
@@ -480,14 +482,14 @@ internal fun ConfigScreen(
     reuseConfirm?.let { record ->
         XPatchDialog(
             onDismiss = { reuseConfirm = null },
-            title = "存在同配置产物",
+            title = stringResource(R.string.config_existing_artifact),
             actions = listOf(
-                DialogAction("取消") { reuseConfirm = null },
-                DialogAction("重新打包") {
+                DialogAction(stringResource(R.string.config_cancel)) { reuseConfirm = null },
+                DialogAction(stringResource(R.string.config_repackage)) {
                     reuseConfirm = null
                     onStart(options)
                 },
-                DialogAction("复用产物") {
+                DialogAction(stringResource(R.string.config_reuse_artifact)) {
                     reuseConfirm = null
                     onReuse(record)
                 },
@@ -566,24 +568,24 @@ private fun SignatureRow(
     val current = signatures.firstOrNull { it.id == selectedId }
     val offset = if (allowNoSign) 1 else 0
     val displayValue = when {
-        selectedIsNone || current == null -> "不签名"
+        selectedIsNone || current == null -> stringResource(R.string.config_nosign_profile_name)
         else -> current.name
     }
     val subtitle = when {
-        selectedIsNone || current == null -> "保持原签名"
-        current.kind == SignatureStore.Kind.BUILTIN -> "内置证书"
-        else -> "自定义证书"
+        selectedIsNone || current == null -> stringResource(R.string.config_keep_original_package_signature)
+        current.kind == SignatureStore.Kind.BUILTIN -> stringResource(R.string.config_builtin_cert)
+        else -> stringResource(R.string.config_custom_cert)
     }
     Box {
         SettingItem(
-            title = "签名证书",
+            title = stringResource(R.string.config_cert_title),
             subtitle = subtitle,
             value = displayValue,
             arrow = true,
             onClick = { expanded = true },
         )
         val options = remember(signatures, allowNoSign) {
-            (if (allowNoSign) listOf("不签名") else emptyList<String>()) + signatures.map { it.name }
+            (if (allowNoSign) listOf(stringResource(R.string.config_nosign_profile_name)) else emptyList<String>()) + signatures.map { it.name }
         }
         WindowListPopup(
             show = expanded,
@@ -592,9 +594,9 @@ private fun SignatureRow(
             ListPopupColumn {
                 options.forEachIndexed { index, label ->
                     val summary = when {
-                        index < offset -> "保持安装包原始签名"
-                        signatures.getOrNull(index - offset)?.kind == SignatureStore.Kind.BUILTIN -> "内置证书"
-                        else -> "自定义证书"
+                        index < offset -> stringResource(R.string.config_keep_original_signature)
+                        signatures.getOrNull(index - offset)?.kind == SignatureStore.Kind.BUILTIN -> stringResource(R.string.config_builtin_cert)
+                        else -> stringResource(R.string.config_custom_cert)
                     }
                     DropdownImpl(
                         item = DropdownItem(text = label, summary = summary),
@@ -668,14 +670,14 @@ private fun MoreHeader(expanded: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "更多选项",
+            stringResource(R.string.config_more_options),
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.primary,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         Text(
-            if (expanded) "收起" else "展开",
+            if (expanded) stringResource(R.string.config_collapse) else stringResource(R.string.config_expand),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -702,7 +704,7 @@ private fun NoteText(text: String, inset: Dp = PagePad.content + PagePad.gutter)
 @Composable
 private fun StartButton(busy: Boolean, onClick: () -> Unit) {
     XpPrimaryButton(
-        text = "打包",
+        text = stringResource(R.string.config_package),
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()

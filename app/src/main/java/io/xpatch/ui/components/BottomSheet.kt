@@ -43,6 +43,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -197,7 +199,7 @@ internal fun BottomSheet(
                             Modifier
                                 .fillMaxWidth()
                                 .height(SheetMetrics.handleHitHeight)
-                                .semantics { contentDescription = "收起面板" }
+                                .semantics { contentDescription = stringResource(R.string.sheet_collapse_panel) }
                                 .draggable(
                                     state = dragState,
                                     orientation = Orientation.Vertical,
@@ -275,7 +277,7 @@ internal fun SheetHeader(
         )
         if (onReset != null) {
             MiuixTextButton(
-                text = "重置",
+                text = stringResource(R.string.sheet_reset),
                 onClick = {
                     onReset()
                     closeSheet()
@@ -290,7 +292,7 @@ internal fun SheetHeader(
             Spacer(Modifier.width(Space.xs))
         }
         MiuixTextButton(
-            text = "完成",
+            text = stringResource(R.string.sheet_done),
             onClick = closeSheet,
             colors = ButtonDefaults.textButtonColors(
                 color = Color.Transparent,

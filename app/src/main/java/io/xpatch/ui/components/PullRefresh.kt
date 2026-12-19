@@ -1,6 +1,8 @@
 package io.xpatch.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 @Composable
 internal fun PullRefreshBox(
@@ -19,8 +21,8 @@ internal fun PullRefreshBox(
 }
 
 private val PULL_REFRESH_TEXTS = listOf(
-    "下拉刷新",
-    "松开刷新",
-    "正在刷新…",
-    "刷新完成",
+    stringResource(R.string.pull_refresh_pull),
+    stringResource(R.string.pull_refresh_release),
+    stringResource(R.string.pull_refresh_refreshing),
+    stringResource(R.string.pull_refresh_complete),
 )

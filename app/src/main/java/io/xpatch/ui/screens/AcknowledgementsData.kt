@@ -1,5 +1,6 @@
 package io.xpatch.ui.screens
 
+import io.xpatch.R
 import io.xpatch.data.UpdateChecker
 
 internal data class AcknowledgementEntry(

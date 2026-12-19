@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import androidx.compose.ui.unit.dp
 import io.xpatch.ui.theme.Alpha
 import io.xpatch.ui.theme.ControlHeight
@@ -728,7 +730,7 @@ private fun scanInline(
             if (link != null) {
                 flushPlain()
                 val label = if (link.label.isBlank()) link.url else link.label
-                spans.add(MdSpan("[图片] " + label, bold, italic, false, strike, link.url))
+                spans.add(MdSpan(stringResource(R.string.markdown_image_prefix) + label, bold, italic, false, strike, link.url))
                 index = link.end
                 continue
             }

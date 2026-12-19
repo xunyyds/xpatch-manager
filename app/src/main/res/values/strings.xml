@@ -1,4 +1,253 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- App -->
     <string name="app_name">XPatch</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_copy_diagnostic">复制诊断</string>
+    <string name="dialog_close">关闭</string>
+    <string name="dialog_collapse_details">收起技术详情</string>
+    <string name="dialog_view_details">查看技术详情</string>
+    <string name="dialog_copy_log">复制日志</string>
+    <string name="dialog_know_it">知道了</string>
+    <string name="dialog_export">导出</string>
+    <string name="dialog_share">分享</string>
+    <string name="dialog_install">安装</string>
+
+    <!-- Patch progress -->
+    <string name="patch_failed">打包失败</string>
+    <string name="patch_done">打包完成</string>
+    <string name="patch_copy_log">复制日志</string>
+    <string name="patch_export">导出</string>
+    <string name="patch_share">分享</string>
+
+    <!-- Bottom sheet -->
+    <string name="sheet_collapse_panel">收起面板</string>
+    <string name="sheet_reset">重置</string>
+    <string name="sheet_done">完成</string>
+
+    <!-- Common / ControlKit -->
+    <string name="common_clear">清除</string>
+    <string name="control_collapse">收起</string>
+
+    <!-- Home screen -->
+    <string name="home_restart_title">需要重启「%1$s」</string>
+    <string name="home_guard_title">「%1$s」因模块「%2$s」频繁闪退</string>
+    <string name="home_guard_scope_written">已自动移出模块作用域</string>
+    <string name="home_guard_scope_write_failed">作用域文件写入失败</string>
+    <string name="home_please_wait">请稍后</string>
+    <string name="home_no_apps">还没有打包过的应用呢</string>
+    <string name="home_packed_apps">已打包 %1$d 个应用 · %2$s</string>
+    <string name="home_not_installed">未在此用户安装 %1$d 个</string>
+    <string name="home_restart_detail_title">需要重启「%1$s」</string>
+    <string name="home_guard_detail_title">「%1$s」频繁闪退</string>
+    <string name="home_guard_reason_scope_written">模块「%1$s」连续 3 次导致「%2$s」启动崩溃，已自动移出作用域</string>
+    <string name="home_guard_reason_scope_failed">模块「%1$s」连续 3 次导致「%2$s」启动崩溃，但作用域文件写入失败，下次启动仍可能加载该模块</string>
+    <string name="home_guard_last_crash">最后一次捕获的报错</string>
+    <string name="home_guard_fault_addr">故障地址 %1$s</string>
+    <string name="home_guard_top_frame">#0  %1$s</string>
+    <string name="home_guard_top_module_attribution">顶部帧归因 %1$s</string>
+    <string name="home_guard_no_crash">未捕获到崩溃记录</string>
+    <string name="home_guard_cause">原因</string>
+    <string name="home_view_full_log">查看完整日志</string>
+    <string name="home_copy_package">复制包名</string>
+    <string name="home_copied_package">已复制 %1$s</string>
+    <string name="home_unknown_hook_core">未知</string>
+    <string name="home_menu_module_details">模块与详情</string>
+    <string name="home_menu_runtime_log">查看运行日志</string>
+
+    <!-- Shell settings -->
+    <string name="shell_service">Shizuku 服务</string>
+    <string name="shell_available">可用</string>
+    <string name="shell_no_permission">未授权</string>
+    <string name="shell_not_running">未启动</string>
+    <string name="shell_unavailable">不可用</string>
+
+    <!-- Permission / MainActivity -->
+    <string name="perm_all_files_title">需要所有文件访问权限</string>
+    <string name="perm_all_files_later">稍后</string>
+    <string name="perm_all_files_grant">前往授权</string>
+    <string name="perm_all_files_reason">XPatch 需要该权限把模块作用域写入目标应用的 Android/media 目录，否则注入后的应用读不到作用域。请先在系统设置里授权。</string>
+
+    <!-- Markdown -->
+    <string name="markdown_image_prefix">[图片] </string>
+
+    <!-- Backup archive categories -->
+    <string name="backup_category_settings_title">设置</string>
+    <string name="backup_category_settings_summary">外观、打包、作用域与历史偏好</string>
+    <string name="backup_category_scope_title">作用域与模块</string>
+    <string name="backup_category_scope_summary">模块开关、作用域、模块 API 与保护记录</string>
+    <string name="backup_category_signatures_title">签名</string>
+    <string name="backup_category_signatures_summary">默认签名档与自定义证书文件</string>
+    <string name="backup_category_history_title">打包历史与导出记录</string>
+    <string name="backup_category_history_summary">每次打包的参数、产物信息与导出位置</string>
+    <string name="backup_category_artifacts_title">打包产物</string>
+    <string name="backup_category_artifacts_summary">历史记录对应的 APK 文件，需同时备份打包历史</string>
+    <string name="backup_category_logs_title">崩溃记录</string>
+    <string name="backup_category_logs_summary">管理器与宿主的崩溃报告</string>
+    <string name="backup_category_runtime_title">运行日志</string>
+    <string name="backup_category_runtime_summary">Android/data 下目标应用的模块日志，不含应用私有目录，只备份不还原</string>
+    <string name="backup_category_cache_title">仓库缓存</string>
+    <string name="backup_category_cache_summary">模块仓库索引与模块说明</string>
+    <string name="backup_require_one">至少选择一项备份内容</string>
+    <string name="backup_writing_manifest">正在写入清单</string>
+    <string name="backup_writing_settings">正在写入设置</string>
+    <string name="backup_writing_scope_module">正在写入作用域与模块</string>
+
+    <!-- Swipeable notification banners -->
+    <string name="home_banner_ignore">忽略</string>
+    <string name="home_banner_restart">重启</string>
+    <string name="home_guard_reenable">重新启用</string>
+    <string name="home_modules_count">%1$d 个模块</string>
+
+    <!-- Patch progress -->
+    <string name="patch_elapsed_min_sec">%1$d分%2$02d秒</string>
+    <string name="patch_elapsed_sec">%1$d秒</string>
+
+    <!-- Pull to refresh -->
+    <string name="pull_refresh_pull">下拉刷新</string>
+    <string name="pull_refresh_release">松开刷新</string>
+    <string name="pull_refresh_refreshing">正在刷新…</string>
+    <string name="pull_refresh_complete">刷新完成</string>
+
+    <!-- User picker -->
+    <string name="user_picker_current">当前</string>
+    <string name="user_picker_install_to">安装到</string>
+    <string name="user_picker_cancel">取消</string>
+    <string name="user_picker_install_manager_note">将同时安装管理器到目标用户</string>
+
+    <!-- About screen -->
+    <string name="about_check_timeout">检查超时</string>
+    <string name="about_up_to_date">已是最新版本</string>
+    <string name="about_need_install_permission">请先授予「安装未知应用」权限</string>
+    <string name="about_downloading_background">已开始后台下载</string>
+    <string name="about_group_version">版本</string>
+    <string name="about_check_updates">检查更新</string>
+    <string name="about_changelog">更新日志</string>
+    <string name="about_receive_beta">接收测试版更新</string>
+    <string name="about_download_install">下载并安装 v%s</string>
+    <string name="about_downloading_percent">正在下载 %d%%</string>
+    <string name="about_github_releases">GitHub Releases</string>
+    <string name="about_group_more">更多</string>
+    <string name="about_disclaimer">免责声明</string>
+    <string name="about_project_home">项目主页</string>
+    <string name="about_acknowledgements">特别鸣谢</string>
+    <string name="about_acknowledgements_sub">致谢项目</string>
+    <string name="about_open_source_license">开源许可</string>
+    <string name="about_open_source_license_sub">GPL-3.0 与第三方许可</string>
+    <string name="about_user_group">用户交流群</string>
+    <string name="about_user_group_sub">卡拉彼丘交流群</string>
+    <string name="about_feedback_email">反馈邮箱</string>
+    <string name="about_new_version">发现新版本 v%s</string>
+    <string name="about_later">稍后</string>
+    <string name="about_download_install_dialog">下载安装</string>
+    <string name="about_current_to_latest">当前 v%s → 最新 v%s</string>
+    <string name="about_update_failed">更新失败</string>
+    <string name="about_know_it">知道了</string>
+    <string name="about_enable">启用</string>
+    <string name="about_beta_warning">测试版可能存在不稳定问题。</string>
+    <string name="about_checking">检查中</string>
+    <string name="about_already_latest">已是最新</string>
+    <string name="about_failed">失败</string>
+
+    <!-- Acknowledgements -->
+    <string name="ack_title">特别鸣谢</string>
+    <string name="ack_intro">XPatch 建立在许多优秀项目之上，感谢以下项目及其作者的付出。若您是相关权利人并对署名有异议，请通过关于页的反馈邮箱告知，我们会尽快核实处理。</string>
+    <string name="ack_contributors_note">特别感谢所有提供建议的小伙伴</string>
+    <string name="ack_entry_lsplant_meta">LGPL-3.0 · ART Hook 后端</string>
+    <string name="ack_entry_dobby_meta">Apache-2.0 · 内联 Hook 后端</string>
+    <string name="ack_entry_xdl_meta">MIT · Android 动态链接与内部符号解析</string>
+    <string name="ack_entry_fpa_meta">GPL-3.0 · 注入流程与模块加载的方案参考</string>
+    <string name="ack_entry_lspatch_meta">GPL-3.0 · 免 Root 补丁方案设计</string>
+    <string name="ack_entry_npatch_meta">GPL-3.0 · 补丁加载器设计</string>
+    <string name="ack_entry_androidhiddenapibypass_meta">Apache-2.0 · 隐藏 API 绕过（org.lsposed.hidden.*）</string>
+    <string name="ack_entry_xposedbridge_meta">Apache-2.0 · Legacy Xposed API（xp89 封装）</string>
+    <string name="ack_entry_libxposed_meta">Apache-2.0 · Modern API（xp100~xp102 封装）</string>
+    <string name="ack_entry_aosp_meta">Apache-2.0 · 平台类与工具代码片段</string>
+    <string name="ack_entry_mtdoc_provider_meta">参考 MT 管理器的 DocumentsProvider 接入协议，本项目独立实现</string>
+    <string name="ack_entry_androidliquidglass_meta">Apache-2.0 · 液体玻璃效果库（backdrop）</string>
+    <string name="ack_entry_miuix_meta">Apache-2.0 · Compose Multiplatform UI 组件库</string>
+    <string name="ack_entry_shizuku_meta">Apache-2.0 · 免 Root 安装通道</string>
+    <string name="ack_entry_apksig_meta">Apache-2.0 · APK 签名</string>
+    <string name="ack_entry_jetpack_compose_meta">Apache-2.0 · 基础库与 UI 框架</string>
+
+    <!-- Apk file browser -->
+    <string name="apk_browser_search_placeholder">搜索目录中的 APK</string>
+    <string name="apk_browser_missing_all_files">缺少「所有文件访问」</string>
+    <string name="apk_browser_missing_storage">缺少存储权限</string>
+    <string name="apk_browser_authorize_subtitle">授权后可浏览内部存储目录</string>
+    <string name="apk_browser_go_authorize">去授权</string>
+    <string name="apk_browser_reading_dir">正在读取目录…</string>
+    <string name="apk_browser_cannot_read_dir">无法读取该目录</string>
+    <string name="apk_browser_default_dir">默认目录</string>
+    <string name="apk_browser_folder_header">文件夹</string>
+    <string name="apk_browser_subtitle_folder">文件夹</string>
+    <string name="apk_browser_apk_header">APK 文件</string>
+    <string name="apk_browser_no_items">无子文件夹或 APK 文件</string>
+    <string name="apk_browser_no_match">无匹配「%s」的文件</string>
+    <string name="apk_browser_current_dir">当前目录</string>
+    <string name="apk_browser_remove_bookmark">取消书签</string>
+    <string name="apk_browser_add_bookmark">添加书签</string>
+    <string name="apk_browser_up_dir">上级目录</string>
+    <string name="apk_browser_refresh">刷新</string>
+    <string name="apk_browser_internal_storage">内部存储</string>
+
+    <!-- Config screen -->
+    <string name="config_nosign_profile_name">不签名</string>
+    <string name="config_bypass_none_name">None（关闭）</string>
+    <string name="config_bypass_none_desc">不安装签名伪装</string>
+    <string name="config_bypass_nosource_name">无 source（Java 过签）</string>
+    <string name="config_bypass_nosource_desc">只覆盖 Java 签名查询</string>
+    <string name="config_bypass_basic_name">Basic（Java 层）</string>
+    <string name="config_bypass_basic_desc">Java 层伪装（默认）</string>
+    <string name="config_bypass_strict_name">Strict（+ 严格校验）</string>
+    <string name="config_bypass_strict_desc">额外拦截严格签名查询</string>
+    <string name="config_bypass_plt_name">PLT（GOT 重定向，实验性）</string>
+    <string name="config_bypass_plt_desc">改写已加载库的 GOT 槽</string>
+    <string name="config_bypass_file_name">File（+ 文件层）</string>
+    <string name="config_bypass_file_desc">伪造按路径读取字节</string>
+    <string name="config_bypass_seccomp_name">Seccomp（native 重定向）</string>
+    <string name="config_bypass_seccomp_desc">原生层重定向读取</string>
+    <string name="config_bypass_extreme_name">Extreme（最高档）</string>
+    <string name="config_bypass_extreme_desc">三层叠加覆盖</string>
+    <string name="config_hook_xplant">默认引擎，兼容性最佳</string>
+    <string name="config_hook_noinline">保守内联优化</string>
+    <string name="config_hook_pine">备选引擎</string>
+    <string name="config_bypass_custom">自定义</string>
+    <string name="config_copied_package">已复制 %s</string>
+    <string name="config_copied_artifact_path">已复制产物路径</string>
+    <string name="config_reusable_artifact">已打包过相同配置 · %s · %s</string>
+    <string name="config_reuse">复用</string>
+    <string name="config_install_to">安装到</string>
+    <string name="config_hook_core_title">Hook 核心</string>
+    <string name="config_sign_bypass_title">过签方案</string>
+    <string name="config_version_info">版本信息</string>
+    <string name="config_version_name">版本名</string>
+    <string name="config_version_code">版本号</string>
+    <string name="config_keep_original">保持原值</string>
+    <string name="config_packaging_options">打包选项</string>
+    <string name="config_file_provider">文件提供器</string>
+    <string name="config_file_provider_sub">注入 DocumentsProvider 访问组件</string>
+    <string name="config_path_obfuscation">注入路径混淆</string>
+    <string name="config_path_obfuscation_sub">抹掉 xp/* 条目名与清单类名</string>
+    <string name="config_keep_crash_permission">保留模块崩溃通知权限</string>
+    <string name="config_keep_crash_permission_sub">保留权限声明以接收闪退通知</string>
+    <string name="config_force_overlay_install">强行覆盖安装</string>
+    <string name="config_force_overlay_install_sub">签名不一致时保留数据重装（需 Shizuku）</string>
+    <string name="config_force_overlay_not_supported">当前环境不支持强行覆盖安装</string>
+    <string name="config_estimated_size">预计大小：%s+</string>
+    <string name="config_cannot_force_overlay">无法开启强行覆盖安装</string>
+    <string name="config_existing_artifact">存在同配置产物</string>
+    <string name="config_reuse_artifact">复用产物</string>
+    <string name="config_repackage">重新打包</string>
+    <string name="config_cancel">取消</string>
+    <string name="config_keep_original_signature">保持安装包原始签名</string>
+    <string name="config_builtin_cert">内置证书</string>
+    <string name="config_custom_cert">自定义证书</string>
+    <string name="config_cert_title">签名证书</string>
+    <string name="config_keep_original_package_signature">保持原签名</string>
+    <string name="config_more_options">更多选项</string>
+    <string name="config_expand">展开</string>
+    <string name="config_collapse">收起</string>
+    <string name="config_package">打包</string>
 </resources>

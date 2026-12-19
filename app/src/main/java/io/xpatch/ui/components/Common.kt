@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -260,7 +262,7 @@ fun SearchField(
             IconButton(onClick = { onValueChange("") }) {
                 MiuixIcon(
                     Icons.Rounded.Close,
-                    contentDescription = "清除",
+                    contentDescription = stringResource(R.string.common_clear),
                     modifier = Modifier.size(IconSize.small),
                     tint = hint,
                 )

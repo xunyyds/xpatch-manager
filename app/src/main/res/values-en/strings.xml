@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App -->
+    <string name="app_name">XPatch</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_copy_diagnostic">Copy Diagnostic</string>
+    <string name="dialog_close">Close</string>
+    <string name="dialog_collapse_details">Collapse Technical Details</string>
+    <string name="dialog_view_details">View Technical Details</string>
+    <string name="dialog_copy_log">Copy Log</string>
+    <string name="dialog_know_it">Got it</string>
+    <string name="dialog_export">Export</string>
+    <string name="dialog_share">Share</string>
+    <string name="dialog_install">Install</string>
+
+    <!-- Patch progress -->
+    <string name="patch_failed">Build Failed</string>
+    <string name="patch_done">Build Complete</string>
+    <string name="patch_copy_log">Copy Log</string>
+    <string name="patch_export">Export</string>
+    <string name="patch_share">Share</string>
+
+    <!-- Bottom sheet -->
+    <string name="sheet_collapse_panel">Collapse Panel</string>
+    <string name="sheet_reset">Reset</string>
+    <string name="sheet_done">Done</string>
+
+    <!-- Common / ControlKit -->
+    <string name="common_clear">Clear</string>
+    <string name="control_collapse">Collapse</string>
+
+    <!-- Home screen -->
+    <string name="home_restart_title">Restart "%1$s"</string>
+    <string name="home_guard_title">"%1$s" frequently crashes due to module "%2$s"</string>
+    <string name="home_guard_scope_written">Automatically removed from module scope</string>
+    <string name="home_guard_scope_write_failed">Scope file write failed</string>
+    <string name="home_please_wait">Please wait</string>
+    <string name="home_no_apps">No packaged apps yet</string>
+    <string name="home_packed_apps">%1$d apps packaged · %2$s</string>
+    <string name="home_not_installed">%1$d not installed for this user</string>
+    <string name="home_restart_detail_title">Restart "%1$s"</string>
+    <string name="home_guard_detail_title">"%1$s" keeps crashing</string>
+    <string name="home_guard_reason_scope_written">Module "%1$s" caused "%2$s" to crash on startup 3 consecutive times, automatically removed from scope</string>
+    <string name="home_guard_reason_scope_failed">Module "%1$s" caused "%2$s" to crash on startup 3 consecutive times, but scope file write failed; the module may still load on next startup</string>
+    <string name="home_guard_last_crash">Last captured error</string>
+    <string name="home_guard_fault_addr">Fault address %1$s</string>
+    <string name="home_guard_top_frame">#0  %1$s</string>
+    <string name="home_guard_top_module_attribution">Top frame attribution %1$s</string>
+    <string name="home_guard_no_crash">No crash records captured</string>
+    <string name="home_guard_cause">Cause</string>
+    <string name="home_view_full_log">View Full Log</string>
+    <string name="home_copy_package">Copy Package Name</string>
+    <string name="home_copied_package">Copied %1$s</string>
+    <string name="home_unknown_hook_core">Unknown</string>
+    <string name="home_menu_module_details">Module &amp; Details</string>
+    <string name="home_menu_runtime_log">View Runtime Log</string>
+
+    <!-- Shell settings -->
+    <string name="shell_service">Shizuku Service</string>
+    <string name="shell_available">Available</string>
+    <string name="shell_no_permission">Not Authorized</string>
+    <string name="shell_not_running">Not Running</string>
+    <string name="shell_unavailable">Unavailable</string>
+
+    <!-- Permission / MainActivity -->
+    <string name="perm_all_files_title">All Files Access Required</string>
+    <string name="perm_all_files_later">Later</string>
+    <string name="perm_all_files_grant">Go to Authorize</string>
+    <string name="perm_all_files_reason">XPatch needs this permission to write module scopes into the target app\u2019s Android/media directory; otherwise the injected app cannot read the scope. Please authorize in system settings first.</string>
+
+    <!-- Markdown -->
+    <string name="markdown_image_prefix">[Image] </string>
+
+    <!-- Backup archive categories -->
+    <string name="backup_category_settings_title">Settings</string>
+    <string name="backup_category_settings_summary">Appearance, packaging, scopes, and history preferences</string>
+    <string name="backup_category_scope_title">Scope &amp; Modules</string>
+    <string name="backup_category_scope_summary">Module toggles, scopes, module API, and protection records</string>
+    <string name="backup_category_signatures_title">Signatures</string>
+    <string name="backup_category_signatures_summary">Default signature files and custom certificates</string>
+    <string name="backup_category_history_title">Packaging History &amp; Export Records</string>
+    <string name="backup_category_history_summary">Parameters, build info, and export locations for each build</string>
+    <string name="backup_category_artifacts_title">Build Artifacts</string>
+    <string name="backup_category_artifacts_summary">APK files for each history record; must back up packaging history at the same time</string>
+    <string name="backup_category_logs_title">Crash Records</string>
+    <string name="backup_category_logs_summary">Manager and host crash reports</string>
+    <string name="backup_category_runtime_title">Runtime Logs</string>
+    <string name="backup_category_runtime_summary">Module logs for target apps under Android/data; excludes app private directories; backup only, no restore</string>
+    <string name="backup_category_cache_title">Repository Cache</string>
+    <string name="backup_category_cache_summary">Module repository index and module descriptions</string>
+    <string name="backup_require_one">Please select at least one backup item</string>
+    <string name="backup_writing_manifest">Writing manifest</string>
+    <string name="backup_writing_settings">Writing settings</string>
+    <string name="backup_writing_scope_module">Writing scope and modules</string>
+
+    <!-- Swipeable notification banners -->
+    <string name="home_banner_ignore">Ignore</string>
+    <string name="home_banner_restart">Restart</string>
+    <string name="home_guard_reenable">Re-enable</string>
+    <string name="home_modules_count">%1$d modules</string>
+
+    <!-- Patch progress -->
+    <string name="patch_elapsed_min_sec">%1$d min %2$02d sec</string>
+    <string name="patch_elapsed_sec">%1$d sec</string>
+
+    <!-- Pull to refresh -->
+    <string name="pull_refresh_pull">Pull down to refresh</string>
+    <string name="pull_refresh_release">Release to refresh</string>
+    <string name="pull_refresh_refreshing">Refreshing…</string>
+    <string name="pull_refresh_complete">Refresh complete</string>
+
+    <!-- User picker -->
+    <string name="user_picker_current">Current</string>
+    <string name="user_picker_install_to">Install to</string>
+    <string name="user_picker_cancel">Cancel</string>
+    <string name="user_picker_install_manager_note">Will also install manager to target user</string>
+
+    <!-- About screen -->
+    <string name="about_check_timeout">Check timed out</string>
+    <string name="about_up_to_date">Already up to date</string>
+    <string name="about_need_install_permission">Please grant "Install unknown apps" permission first</string>
+    <string name="about_downloading_background">Background download started</string>
+    <string name="about_group_version">Version</string>
+    <string name="about_check_updates">Check for updates</string>
+    <string name="about_changelog">Changelog</string>
+    <string name="about_receive_beta">Receive beta updates</string>
+    <string name="about_download_install">Download and install v%s</string>
+    <string name="about_downloading_percent">Downloading %d%%</string>
+    <string name="about_github_releases">GitHub Releases</string>
+    <string name="about_group_more">More</string>
+    <string name="about_disclaimer">Disclaimer</string>
+    <string name="about_project_home">Project home</string>
+    <string name="about_acknowledgements">Special thanks</string>
+    <string name="about_acknowledgements_sub">Acknowledgements project</string>
+    <string name="about_open_source_license">Open source license</string>
+    <string name="about_open_source_license_sub">GPL-3.0 and third-party licenses</string>
+    <string name="about_user_group">User chat group</string>
+    <string name="about_user_group_sub">Kara Chu chat group</string>
+    <string name="about_feedback_email">Feedback email</string>
+    <string name="about_new_version">New version found v%s</string>
+    <string name="about_later">Later</string>
+    <string name="about_download_install_dialog">Download and install</string>
+    <string name="about_current_to_latest">Current v%s → Latest v%s</string>
+    <string name="about_update_failed">Update failed</string>
+    <string name="about_know_it">Got it</string>
+    <string name="about_enable">Enable</string>
+    <string name="about_beta_warning">Beta versions may be unstable.</string>
+    <string name="about_checking">Checking</string>
+    <string name="about_already_latest">Already latest</string>
+    <string name="about_failed">Failed</string>
+
+    <!-- Acknowledgements -->
+    <string name="ack_title">Special thanks</string>
+    <string name="ack_intro">XPatch is built on many excellent projects, thanks to the following projects and their authors for their contributions. If you are the relevant rights holder and have objections to attribution, please inform us via the feedback email on the About page, we will verify and handle as soon as possible.</string>
+    <string name="ack_contributors_note">Special thanks to all friends who provided suggestions</string>
+    <string name="ack_entry_lsplant_meta">LGPL-3.0 · ART Hook backend</string>
+    <string name="ack_entry_dobby_meta">Apache-2.0 · Inline Hook backend</string>
+    <string name="ack_entry_xdl_meta">MIT · Android dynamic linking and internal symbol resolution</string>
+    <string name="ack_entry_fpa_meta">GPL-3.0 · Injection process and module loading solution reference</string>
+    <string name="ack_entry_lspatch_meta">GPL-3.0 · Root-free patch solution design</string>
+    <string name="ack_entry_npatch_meta">GPL-3.0 · Patch loader design</string>
+    <string name="ack_entry_androidhiddenapibypass_meta">Apache-2.0 · Hidden API bypass (org.lsposed.hidden.*)</string>
+    <string name="ack_entry_xposedbridge_meta">Apache-2.0 · Legacy Xposed API (xp89 wrapper)</string>
+    <string name="ack_entry_libxposed_meta">Apache-2.0 · Modern API (xp100~xp102 wrapper)</string>
+    <string name="ack_entry_aosp_meta">Apache-2.0 · Platform classes and utility code snippets</string>
+    <string name="ack_entry_mtdoc_provider_meta">Referencing MT Manager's DocumentsProvider access protocol, this project is independently implemented</string>
+    <string name="ack_entry_androidliquidglass_meta">Apache-2.0 · Liquid glass effect library (backdrop)</string>
+    <string name="ack_entry_miuix_meta">Apache-2.0 · Compose Multiplatform UI component library</string>
+    <string name="ack_entry_shizuku_meta">Apache-2.0 · Root-free installation channel</string>
+    <string name="ack_entry_apksig_meta">Apache-2.0 · APK signing</string>
+    <string name="ack_entry_jetpack_compose_meta">Apache-2.0 · Foundation library and UI framework</string>
+
+    <!-- Apk file browser -->
+    <string name="apk_browser_search_placeholder">Search APK in directory</string>
+    <string name="apk_browser_missing_all_files">Missing "All Files Access"</string>
+    <string name="apk_browser_missing_storage">Missing storage permission</string>
+    <string name="apk_browser_authorize_subtitle">Browse internal storage directories after authorization</string>
+    <string name="apk_browser_go_authorize">Authorize</string>
+    <string name="apk_browser_reading_dir">Reading directory…</string>
+    <string name="apk_browser_cannot_read_dir">Cannot read this directory</string>
+    <string name="apk_browser_default_dir">Default directory</string>
+    <string name="apk_browser_folder_header">Folders</string>
+    <string name="apk_browser_subtitle_folder">Folder</string>
+    <string name="apk_browser_apk_header">APK files</string>
+    <string name="apk_browser_no_items">No subfolders or APK files</string>
+    <string name="apk_browser_no_match">No files matching "%s"</string>
+    <string name="apk_browser_current_dir">Current directory</string>
+    <string name="apk_browser_remove_bookmark">Remove bookmark</string>
+    <string name="apk_browser_add_bookmark">Add bookmark</string>
+    <string name="apk_browser_up_dir">Parent directory</string>
+    <string name="apk_browser_refresh">Refresh</string>
+    <string name="apk_browser_internal_storage">Internal storage</string>
+
+    <!-- Config screen -->
+    <string name="config_nosign_profile_name">No sign</string>
+    <string name="config_bypass_none_name">None (Off)</string>
+    <string name="config_bypass_none_desc">Do not install signature bypass</string>
+    <string name="config_bypass_nosource_name">No source (Java signature bypass)</string>
+    <string name="config_bypass_nosource_desc">Override Java signature queries only</string>
+    <string name="config_bypass_basic_name">Basic (Java layer)</string>
+    <string name="config_bypass_basic_desc">Java layer spoofing (default)</string>
+    <string name="config_bypass_strict_name">Strict (strict verification)</string>
+    <string name="config_bypass_strict_desc">Additionally intercept strict signature queries</string>
+    <string name="config_bypass_plt_name">PLT (GOT redirect, experimental)</string>
+    <string name="config_bypass_plt_desc">Rewrite GOT slots of loaded libraries</string>
+    <string name="config_bypass_file_name">File (file layer)</string>
+    <string name="config_bypass_file_desc">Fake byte reads by path</string>
+    <string name="config_bypass_seccomp_name">Seccomp (native redirect)</string>
+    <string name="config_bypass_seccomp_desc">Native layer redirect reads</string>
+    <string name="config_bypass_extreme_name">Extreme (highest tier)</string>
+    <string name="config_bypass_extreme_desc">Three-layer overlay coverage</string>
+    <string name="config_hook_xplant">Default engine, best compatibility</string>
+    <string name="config_hook_noinline">Conservative inlining optimization</string>
+    <string name="config_hook_pine">Alternative engine</string>
+    <string name="config_bypass_custom">Custom</string>
+    <string name="config_copied_package">Copied %s</string>
+    <string name="config_copied_artifact_path">Copied artifact path</string>
+    <string name="config_reusable_artifact">Already packaged with same config · %s · %s</string>
+    <string name="config_reuse">Reuse</string>
+    <string name="config_install_to">Install to</string>
+    <string name="config_hook_core_title">Hook Core</string>
+    <string name="config_sign_bypass_title">Signature Bypass</string>
+    <string name="config_version_info">Version Info</string>
+    <string name="config_version_name">Version Name</string>
+    <string name="config_version_code">Version Code</string>
+    <string name="config_keep_original">Keep original value</string>
+    <string name="config_packaging_options">Packaging Options</string>
+    <string name="config_file_provider">File Provider</string>
+    <string name="config_file_provider_sub">Inject DocumentsProvider access component</string>
+    <string name="config_path_obfuscation">Injection Path Obfuscation</string>
+    <string name="config_path_obfuscation_sub">Strip xp/* entry names and manifest class names</string>
+    <string name="config_keep_crash_permission">Keep module crash notification permission</string>
+    <string name="config_keep_crash_permission_sub">Keep permission declarations to receive crash notifications</string>
+    <string name="config_force_overlay_install">Force overlay install</string>
+    <string name="config_force_overlay_install_sub">Retain data on reinstall when signatures mismatch (requires Shizuku)</string>
+    <string name="config_force_overlay_not_supported">Force overlay install not supported in current environment</string>
+    <string name="config_estimated_size">Estimated size: %s+</string>
+    <string name="config_cannot_force_overlay">Cannot enable force overlay install</string>
+    <string name="config_existing_artifact">Same-config artifact exists</string>
+    <string name="config_reuse_artifact">Reuse artifact</string>
+    <string name="config_repackage">Repackage</string>
+    <string name="config_cancel">Cancel</string>
+    <string name="config_keep_original_signature">Keep original package signature</string>
+    <string name="config_builtin_cert">Built-in certificate</string>
+    <string name="config_custom_cert">Custom certificate</string>
+    <string name="config_cert_title">Signature Certificate</string>
+    <string name="config_keep_original_package_signature">Keep original signature</string>
+    <string name="config_more_options">More options</string>
+    <string name="config_expand">Expand</string>
+    <string name="config_collapse">Collapse</string>
+    <string name="config_package">Package</string>
+</resources>

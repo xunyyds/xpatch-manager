@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -121,7 +123,7 @@ internal fun HomeScreen(
                     item(key = "restart:" + request.key) {
                         SwipeableNotificationBanner(
                             icon = Icons.Rounded.Refresh,
-                            title = "需要重启「" + request.label + "」",
+                            title = stringResource(R.string.home_restart_title, request.label),
                             subtitle = request.reason,
                             onClick = {
                                 restartBusy = false
@@ -131,9 +133,9 @@ internal fun HomeScreen(
                             modifier = Modifier
                                 .padding(horizontal = PagePad.gutter)
                                 .padding(bottom = Space.m),
-                            secondaryActionLabel = "忽略",
+                            secondaryActionLabel = stringResource(R.string.home_banner_ignore),
                             onSecondaryAction = { RestartCenter.ignore(context, request.packageName, request.userId) },
-                            primaryActionLabel = "重启",
+                            primaryActionLabel = stringResource(R.string.home_banner_restart),
                             onPrimaryAction = {
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
@@ -148,8 +150,8 @@ internal fun HomeScreen(
                     item(key = "guard:" + event.key) {
                         SwipeableNotificationBanner(
                             icon = Icons.Rounded.Warning,
-                            title = "「" + event.appLabel + "」因模块「" + event.moduleLabel + "」频繁闪退",
-                            subtitle = if (event.scopeWritten) "已自动移出模块作用域" else "作用域文件写入失败",
+                            title = stringResource(R.string.home_guard_title, event.appLabel, event.moduleLabel)
+                            subtitle = if (event.scopeWritten) stringResource(R.string.home_guard_scope_written) else stringResource(R.string.home_guard_scope_write_failed),
                             onClick = { guardTargetKey = event.key },
                             onDismiss = { ModuleGuardStore.dismiss(context, event.appPackage, event.modulePackage) },
                             modifier = Modifier
@@ -157,16 +159,16 @@ internal fun HomeScreen(
                                 .padding(bottom = Space.m),
                             accent = MiuixTheme.colorScheme.error,
                             accentContainer = MiuixTheme.colorScheme.errorContainer,
-                            secondaryActionLabel = "忽略",
+                            secondaryActionLabel = stringResource(R.string.home_banner_ignore),
                             onSecondaryAction = { ModuleGuardStore.dismiss(context, event.appPackage, event.modulePackage) },
-                            primaryActionLabel = "重新启用",
+                            primaryActionLabel = stringResource(R.string.home_guard_reenable),
                             onPrimaryAction = { onReenableGuard(event) },
                         )
                     }
                 }
                 if (apps.isEmpty() && hidden.isEmpty()) {
                     if (!catalogReady || refreshing) {
-                        item { GroupHeader("请稍后") }
+                        item { GroupHeader(stringResource(R.string.home_please_wait)) }
                         item {
                             MiuixCard(
                                 modifier = Modifier
@@ -178,7 +180,7 @@ internal fun HomeScreen(
                         }
                     } else {
                         item {
-                            EmptyState("还没有打包过的应用呢", icon = Icons.Rounded.Apps)
+                            EmptyState(stringResource(R.string.home_no_apps), icon = Icons.Rounded.Apps)
                         }
                     }
                 } else {
@@ -193,7 +195,7 @@ internal fun HomeScreen(
                         }
                     }
                     item {
-                        GroupHeader("已打包 ${apps.size} 个应用 · ${UserDirectory.labelOf(viewUser)}")
+                        GroupHeader(stringResource(R.string.home_packed_apps, apps.size, UserDirectory.labelOf(viewUser)))
                     }
                     if (apps.isNotEmpty()) {
                         item {
@@ -214,7 +216,7 @@ internal fun HomeScreen(
                         }
                     }
                     if (hidden.isNotEmpty()) {
-                        item { GroupHeader("未在此用户安装 ${hidden.size} 个") }
+                        item { GroupHeader(stringResource(R.string.home_not_installed, hidden.size)) }
                         item {
                             MiuixCard(
                                 modifier = Modifier
@@ -291,10 +293,10 @@ private fun RestartDetailDialog(
     }
     XPatchDialog(
         onDismiss = onDismiss,
-        title = "需要重启「" + name + "」",
+        title = stringResource(R.string.home_restart_title, name),
         actions = listOf(
-            DialogAction("忽略", enabled = !busy, onClick = onIgnore),
-            DialogAction("重启", enabled = !busy, onClick = onRestart),
+            DialogAction(stringResource(R.string.home_banner_ignore), enabled = !busy, onClick = onIgnore),
+            DialogAction(stringResource(R.string.home_banner_restart), enabled = !busy, onClick = onRestart),
         ),
         dismissible = !busy,
     ) {
@@ -319,21 +321,20 @@ private fun GuardDetailDialog(
         event.crashTopFrame.isNotBlank() ||
         event.crashTopModule.isNotBlank()
     val reason = if (event.scopeWritten) {
-        "模块「" + event.moduleLabel + "」连续 3 次导致「" + event.appLabel + "」启动崩溃，已自动移出作用域"
+        stringResource(R.string.home_guard_reason_scope_written, event.moduleLabel, event.appLabel)
     } else {
-        "模块「" + event.moduleLabel + "」连续 3 次导致「" + event.appLabel +
-            "」启动崩溃，但作用域文件写入失败，下次启动仍可能加载该模块"
+        stringResource(R.string.home_guard_reason_scope_failed, event.moduleLabel, event.appLabel)
     }
     XPatchDialog(
         onDismiss = onDismiss,
-        title = "「" + event.appLabel + "」频繁闪退",
+        title = stringResource(R.string.home_guard_detail_title, event.appLabel),
         actions = listOf(
-            DialogAction("忽略", onClick = onIgnore),
-            DialogAction("重新启用", onClick = onReenable),
+            DialogAction(stringResource(R.string.home_banner_ignore), onClick = onIgnore),
+            DialogAction(stringResource(R.string.home_guard_reenable), onClick = onReenable),
         ),
     ) {
         Text(
-            text = "最后一次捕获的报错",
+            text = stringResource(R.string.home_guard_last_crash),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -349,7 +350,7 @@ private fun GuardDetailDialog(
             }
             if (event.crashFaultAddr.isNotBlank()) {
                 Text(
-                    text = "故障地址 " + event.crashFaultAddr,
+                    text = stringResource(R.string.home_guard_fault_addr, event.crashFaultAddr),
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -357,7 +358,7 @@ private fun GuardDetailDialog(
             if (event.crashTopFrame.isNotBlank()) {
                 Spacer(Modifier.height(Space.xs))
                 Text(
-                    text = "#0  " + event.crashTopFrame,
+                    text = stringResource(R.string.home_guard_top_frame, event.crashTopFrame),
                     style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
                     color = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -369,21 +370,21 @@ private fun GuardDetailDialog(
             } else if (event.crashTopModule.isNotBlank()) {
                 Spacer(Modifier.height(Space.xs))
                 Text(
-                    text = "顶部帧归因 " + event.crashTopModule,
+                    text = stringResource(R.string.home_guard_top_module_attribution, event.crashTopModule),
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         } else {
             Text(
-                text = "未捕获到崩溃记录",
+                text = stringResource(R.string.home_guard_no_crash),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
         Spacer(Modifier.height(Space.m))
         Text(
-            text = "原因",
+            text = stringResource(R.string.home_guard_cause),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -395,7 +396,7 @@ private fun GuardDetailDialog(
         )
         Spacer(Modifier.height(Space.s))
         Text(
-            text = "查看完整日志",
+            text = stringResource(R.string.home_view_full_log),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.primary,
             modifier = Modifier
@@ -414,7 +415,7 @@ private fun HiddenAppEntry(app: AppInfo, onInstall: (AppInfo) -> Unit) {
         subtitle = app.packageName,
         trailing = {
             XpCompactButton(
-                text = "安装",
+                text = stringResource(R.string.dialog_install),
                 onClick = { onInstall(app) },
             )
         },
@@ -428,12 +429,12 @@ internal fun ShellSettingsRows(
     onRecheck: () -> Unit,
 ) {
     SettingItem(
-        title = "Shizuku 服务",
+        title = stringResource(R.string.shell_service),
         value = when (status) {
-            io.xpatch.data.ShellStatus.READY -> "可用"
-            io.xpatch.data.ShellStatus.NO_PERMISSION -> "未授权"
-            io.xpatch.data.ShellStatus.NOT_RUNNING -> "未启动"
-            io.xpatch.data.ShellStatus.NOT_INSTALLED -> "不可用"
+            io.xpatch.data.ShellStatus.READY -> stringResource(R.string.shell_available)
+            io.xpatch.data.ShellStatus.NO_PERMISSION -> stringResource(R.string.shell_no_permission)
+            io.xpatch.data.ShellStatus.NOT_RUNNING -> stringResource(R.string.shell_not_running)
+            io.xpatch.data.ShellStatus.NOT_INSTALLED -> stringResource(R.string.shell_unavailable)
         },
         arrow = true,
         onClick = when (status) {
@@ -457,9 +458,9 @@ private fun AppEntry(
     var menuOpen by remember { mutableStateOf(false) }
 
     val versionLine = if (app.versionCode > 0) {
-        "${app.versionName} (${app.versionCode}) · $moduleCount 个模块"
+        "${app.versionName} (${app.versionCode}) · ${stringResource(R.string.home_modules_count, moduleCount)}"
     } else {
-        "${app.versionName} · $moduleCount 个模块"
+        "${app.versionName} · ${stringResource(R.string.home_modules_count, moduleCount)}"
     }
 
     Box {
@@ -472,7 +473,7 @@ private fun AppEntry(
             badge = {
                 Spacer(Modifier.width(Space.s))
                 XpTag(
-                    text = "${app.hookCore ?: "未知"} · v${app.runtimeVersion}",
+                    text = "${app.hookCore ?: stringResource(R.string.home_unknown_hook_core)} · v${app.runtimeVersion}",
                     color = MiuixTheme.colorScheme.onPrimaryContainer,
                     container = MiuixTheme.colorScheme.primaryContainer.copy(alpha = Alpha.containerSoft),
                 )
@@ -485,7 +486,7 @@ private fun AppEntry(
             onDismissRequest = { menuOpen = false },
         ) {
             ListPopupColumn {
-                val options = listOf("模块与详情", "查看运行日志", "复制包名")
+                val options = listOf(stringResource(R.string.home_menu_module_details), stringResource(R.string.home_menu_runtime_log), stringResource(R.string.home_copy_package))
                 options.forEachIndexed { index, label ->
                     DropdownImpl(
                         text = label,
@@ -503,7 +504,7 @@ private fun AppEntry(
                                             ClipEntry(ClipData.newPlainText("XPatch", app.packageName)),
                                         )
                                     }
-                                    showMessage("已复制 " + app.packageName)
+                                    showMessage(stringResource(R.string.home_copied_package, app.packageName))
                                 }
                             }
                         },

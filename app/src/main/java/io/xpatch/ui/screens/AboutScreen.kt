@@ -28,7 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import io.xpatch.BuildConfig
+import io.xpatch.R
 import io.xpatch.data.DownloadCenter
 import io.xpatch.data.SettingsStore
 import io.xpatch.data.UpdateChecker
@@ -78,7 +80,7 @@ internal fun AboutScreen(
     val appIcon = remember {
         runCatching { context.packageManager.getApplicationIcon(context.packageName) }.getOrNull()
     }
-    val status = updateShortStatus(checking, updateState)
+    val status = updateShortStatus(context, checking, updateState)
 
     fun applyReceiveBeta(enabled: Boolean) {
         receiveBeta = enabled
@@ -95,9 +97,9 @@ internal fun AboutScreen(
                 withTimeoutOrNull(25_000) { UpdateChecker.check(context, force = true) }
             }.getOrNull()
             checking = false
-            updateState = result ?: UpdateChecker.CheckResult.Failed("检查超时")
+            updateState = result ?: UpdateChecker.CheckResult.Failed(context.getString(R.string.about_check_timeout))
             if (result is UpdateChecker.CheckResult.UpToDate) {
-                Toast.makeText(context, "已是最新版本", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.about_up_to_date), Toast.LENGTH_SHORT).show()
             } else if (result is UpdateChecker.CheckResult.Failed) {
                 Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
             }
@@ -107,12 +109,12 @@ internal fun AboutScreen(
     fun startDownload(release: UpdateChecker.ReleaseInfo) {
         if (downloading) return
         if (!InstallHelper.canInstall(context)) {
-            Toast.makeText(context, "请先授予「安装未知应用」权限", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.about_need_install_permission), Toast.LENGTH_SHORT).show()
             InstallHelper.openInstallPermission(context)
             return
         }
         downloadTaskId = DownloadCenter.startUpdate(context, release)
-        Toast.makeText(context, "已开始后台下载", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.about_downloading_background), Toast.LENGTH_SHORT).show()
     }
 
     LazyColumn(
@@ -124,20 +126,20 @@ internal fun AboutScreen(
     ) {
         item { AboutHeader(appIcon) }
         item {
-            SettingGroup("版本") {
+            SettingGroup(stringResource(R.string.about_group_version)) {
                 SettingItem(
-                    title = "检查更新",
+                    title = stringResource(R.string.about_check_updates),
                     value = status,
                     arrow = !checking,
                     onClick = { checkUpdate() },
                 )
                 SettingItem(
-                    title = "更新日志",
+                    title = stringResource(R.string.about_changelog),
                     arrow = true,
                     onClick = onOpenReleases,
                 )
                 SettingSwitchItem(
-                    title = "接收测试版更新",
+                    title = stringResource(R.string.about_receive_beta),
                     checked = receiveBeta,
                     onCheckedChange = { enabled ->
                         if (enabled && !receiveBeta) {
@@ -149,11 +151,11 @@ internal fun AboutScreen(
                 )
                 (updateState as? UpdateChecker.CheckResult.Available)?.let { available ->
                     SettingItem(
-                        title = "下载并安装 v" + available.release.version,
+                        title = stringResource(R.string.about_download_install, available.release.version),
                         subtitle = if (downloading) {
-                            "正在下载 " + downloadPercent + "%"
+                            stringResource(R.string.about_downloading_percent, downloadPercent)
                         } else {
-                            readableSize(available.release.apkSize) + " · GitHub Releases"
+                            readableSize(available.release.apkSize) + " · " + stringResource(R.string.about_github_releases)
                         },
                         arrow = !downloading,
                         onClick = { startDownload(available.release) },
@@ -162,27 +164,27 @@ internal fun AboutScreen(
             }
         }
         item {
-            SettingGroup("更多") {
+            SettingGroup(stringResource(R.string.about_group_more)) {
                 SettingItem(
-                    "免责声明",
+                    stringResource(R.string.about_disclaimer),
                     arrow = true,
                     onClick = { onOpenDisclaimer() },
                 )
                 SettingItem(
-                    "项目主页",
+                    stringResource(R.string.about_project_home),
                     "github.com/xunyyds/xpatch-manager",
                     arrow = true,
                     onClick = { runCatching { uriHandler.openUri(UpdateChecker.REPO_URL) } },
                 )
                 SettingItem(
-                    "特别鸣谢",
-                    "致谢项目",
+                    stringResource(R.string.about_acknowledgements),
+                    stringResource(R.string.about_acknowledgements_sub),
                     arrow = true,
                     onClick = { onOpenAcknowledgements() },
                 )
                 SettingItem(
-                    "开源许可",
-                    "GPL-3.0 与第三方许可",
+                    stringResource(R.string.about_open_source_license),
+                    stringResource(R.string.about_open_source_license_sub),
                     arrow = true,
                     onClick = { runCatching { uriHandler.openUri(UpdateChecker.REPO_URL + "/blob/main/LICENSE") } },
                 )
@@ -191,13 +193,13 @@ internal fun AboutScreen(
         item {
             SettingGroup {
                 SettingItem(
-                    "用户交流群",
-                    "卡拉彼丘交流群",
+                    stringResource(R.string.about_user_group),
+                    stringResource(R.string.about_user_group_sub),
                     arrow = true,
                     onClick = { runCatching { uriHandler.openUri("https://qm.qq.com/q/fLiqpUojq8") } },
                 )
                 SettingItem(
-                    "反馈邮箱",
+                    stringResource(R.string.about_feedback_email),
                     DisclaimerData.CONTACT,
                     arrow = true,
                     onClick = { runCatching { uriHandler.openUri("mailto:" + DisclaimerData.CONTACT) } },
@@ -210,14 +212,14 @@ internal fun AboutScreen(
     if (available != null && !downloading && updateError == null) {
         XPatchDialog(
             onDismiss = { updateState = null },
-            title = "发现新版本 v" + available.release.version,
+            title = stringResource(R.string.about_new_version, available.release.version),
             actions = listOf(
-                DialogAction("稍后", onClick = { updateState = null }),
-                DialogAction("下载安装") { startDownload(available.release) },
+                DialogAction(stringResource(R.string.about_later), onClick = { updateState = null }),
+                DialogAction(stringResource(R.string.about_download_install_dialog)) { startDownload(available.release) },
             ),
         ) {
             Text(
-                "当前 v" + BuildConfig.VERSION_NAME + " → 最新 v" + available.release.version,
+                stringResource(R.string.about_current_to_latest, BuildConfig.VERSION_NAME, available.release.version),
                 style = MiuixTheme.textStyles.body2,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -240,8 +242,8 @@ internal fun AboutScreen(
     updateError?.let { message ->
         XPatchDialog(
             onDismiss = { updateError = null },
-            title = "更新失败",
-            actions = listOf(DialogAction("知道了", onClick = { updateError = null })),
+            title = stringResource(R.string.about_update_failed),
+            actions = listOf(DialogAction(stringResource(R.string.about_know_it), onClick = { updateError = null })),
         ) {
             Text(message, style = MiuixTheme.textStyles.body2)
         }
@@ -250,28 +252,29 @@ internal fun AboutScreen(
     if (showBetaConfirm) {
         XPatchDialog(
             onDismiss = { showBetaConfirm = false },
-            title = "接收测试版更新",
+            title = stringResource(R.string.about_receive_beta),
             actions = listOf(
-                DialogAction("取消", onClick = { showBetaConfirm = false }),
-                DialogAction("启用") {
+                DialogAction(stringResource(R.string.user_picker_cancel), onClick = { showBetaConfirm = false }),
+                DialogAction(stringResource(R.string.about_enable)) {
                     showBetaConfirm = false
                     applyReceiveBeta(true)
                 },
             ),
         ) {
-            Text("测试版可能存在不稳定问题。", style = MiuixTheme.textStyles.body2)
+            Text(stringResource(R.string.about_beta_warning), style = MiuixTheme.textStyles.body2)
         }
     }
 }
 
 private fun updateShortStatus(
+    context: android.content.Context,
     checking: Boolean,
     state: UpdateChecker.CheckResult?,
 ): String? = when {
-    checking -> "检查中"
+    checking -> context.getString(R.string.about_checking)
     state is UpdateChecker.CheckResult.Available -> "v" + state.release.version
-    state is UpdateChecker.CheckResult.UpToDate -> "已是最新"
-    state is UpdateChecker.CheckResult.Failed -> "失败"
+    state is UpdateChecker.CheckResult.UpToDate -> context.getString(R.string.about_already_latest)
+    state is UpdateChecker.CheckResult.Failed -> context.getString(R.string.about_failed)
     else -> null
 }
 

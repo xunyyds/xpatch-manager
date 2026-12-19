@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.xpatch.ui.format.tabularNumbers
@@ -152,9 +154,9 @@ internal fun PatchProgressDialog(
                     )
                     Spacer(Modifier.height(Space.s))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        ActionLabel("复制日志", primary, onClick = onCopyLog)
+                        ActionLabel(stringResource(R.string.patch_copy_log), primary, onClick = onCopyLog)
                         Spacer(Modifier.width(Space.m))
-                        ActionLabel("知道了", primary, onClick = onDismiss)
+                        ActionLabel(stringResource(R.string.dialog_know_it), primary, onClick = onDismiss)
                     }
                 }
             }
@@ -183,8 +185,8 @@ private fun PatchHeader(
         }
     }
     val header = when {
-        failed != null -> "打包失败"
-        done -> "打包完成"
+        failed != null -> stringResource(R.string.patch_failed)
+        done -> stringResource(R.string.patch_done)
         else -> state.title
     }
     val accent = if (failed != null) MiuixTheme.colorScheme.error else primary
@@ -285,10 +287,10 @@ private fun ResultActions(
         horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ActionLabel("复制日志", primary, onClick = onCopyLog)
-        ActionLabel("导出", primary, onClick = onExport)
-        ActionLabel("分享", primary, onClick = onShare)
-        XpCompactButton(text = "安装", onClick = onInstall)
+        ActionLabel(stringResource(R.string.patch_copy_log), primary, onClick = onCopyLog)
+        ActionLabel(stringResource(R.string.patch_export), primary, onClick = onExport)
+        ActionLabel(stringResource(R.string.patch_share), primary, onClick = onShare)
+        XpCompactButton(text = stringResource(R.string.dialog_install), onClick = onInstall)
     }
 }
 
@@ -314,5 +316,5 @@ private fun formatElapsed(ms: Long): String {
     val total = ms / 1000
     val m = total / 60
     val s = total % 60
-    return if (m > 0) "${m}分${s.toString().padStart(2, '0')}秒" else "$s 秒"
+    return if (m > 0) stringResource(R.string.patch_elapsed_min_sec, m, s) else stringResource(R.string.patch_elapsed_sec, s)
 }

@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App -->
+    <string name="app_name">XPatch</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_copy_diagnostic">Αντιγραφή διαγνώσης</string>
+    <string name="dialog_close">Κλείσιμο</string>
+    <string name="dialog_collapse_details">Σύμπτυξη τεχνικών λεπτομερειών</string>
+    <string name="dialog_view_details">Προβολή τεχνικών λεπτομερειών</string>
+    <string name="dialog_copy_log">Αντιγραφή αρχείου καταγραφής</string>
+    <string name="dialog_know_it">Έχω καταλάβει</string>
+    <string name="dialog_export">Εξαγωγή</string>
+    <string name="dialog_share">Κοινή χρήση</string>
+    <string name="dialog_install">Εγκατάσταση</string>
+
+    <!-- Patch progress -->
+    <string name="patch_failed">Η δημιουργία απέτυχε</string>
+    <string name="patch_done">Η δημιουργία ολοκληρώθηκε</string>
+    <string name="patch_copy_log">Αντιγραφή αρχείου καταγραφής</string>
+    <string name="patch_export">Εξαγωγή</string>
+    <string name="patch_share">Κοινή χρήση</string>
+
+    <!-- Bottom sheet -->
+    <string name="sheet_collapse_panel">Σύμπτυξη πίνακα</string>
+    <string name="sheet_reset">Επαναφορά</string>
+    <string name="sheet_done">Ολοκληρώθηκε</string>
+
+    <!-- Common / ControlKit -->
+    <string name="common_clear">Καθαρισμός</string>
+    <string name="control_collapse">Σύμπτυξη</string>
+
+    <!-- Home screen -->
+    <string name="home_restart_title">Επανεκκίνηση "%1$s"</string>
+    <string name="home_guard_title">"%1$s" συνειχεύει να κρασάρει λόγω ενότητας "%2$s"</string>
+    <string name="home_guard_scope_written">Απεμάκρυνθηκε αυτόματα από το scope ενότητας</string>
+    <string name="home_guard_scope_write_failed">Απέτυχε η εγγραφή του αρχείου scope</string>
+    <string name="home_please_wait">Παρακαλώ περιμένετε</string>
+    <string name="home_no_apps">Δεν υπάρχουν ακόμη συσκευασμένες εφαρμογές</string>
+    <string name="home_packed_apps">%1$d εφαρμογές συσκευάστηκαν · %2$s</string>
+    <string name="home_not_installed">%1$d δεν είναι εγκατεστημένα για αυτόν τον χρήστη</string>
+    <string name="home_restart_detail_title">Επανεκκίνηση "%1$s"</string>
+    <string name="home_guard_detail_title">"%1$s" συνειχεύει να κρασάρει</string>
+    <string name="home_guard_reason_scope_written">Η ενότητα "%1$s" προκάλεσε κρασμάρισμα του "%2$s" στην εκκίνηση 3 διαδοχικές φορές, απεμάκρυνθηκε αυτόματα από το scope</string>
+    <string name="home_guard_reason_scope_failed">Η ενότητα "%1$s" προκάλεσε κρασμάρισμα του "%2$s" στην εκκίνηση 3 διαδοχικές φορές, αλλά η εγγραφή του αρχείου scope απέτυχε; η ενότητα ενδέχεται να φορτώσει ξανά στην επόμενη εκκίνηση</string>
+    <string name="home_guard_last_crash">Τελευταίο καταγεγραμμένο σφάλμα</string>
+    <string name="home_guard_fault_addr">Διεύθυνση σφάλματος %1$s</string>
+    <string name="home_guard_top_frame">#0  %1$s</string>
+    <string name="home_guard_top_module_attribution">Αντιστοίχιση κορυφής πλαισίου %1$s</string>
+    <string name="home_guard_no_crash">Δεν καταγράφηκαν αρχεία κρασμάτων</string>
+    <string name="home_guard_cause">Αιτία</string>
+    <string name="home_view_full_log">Προβολή πλήρους αρχείου καταγραφής</string>
+    <string name="home_copy_package">Αντιγραφή ονόματος πακέτου</string>
+    <string name="home_copied_package">Αντιγράφηκε %1$s</string>
+    <string name="home_unknown_hook_core">Άγνωστο</string>
+    <string name="home_menu_module_details">Ενότητα &amp; Λεπτομέρειες</string>
+    <string name="home_menu_runtime_log">Προβολή αρχείου καταγραφής χρόνου εκτέλεσης</string>
+
+    <!-- Shell settings -->
+    <string name="shell_service">Υπηρεσία Shizuku</string>
+    <string name="shell_available">Διαθέσιμο</string>
+    <string name="shell_no_permission">Δεν έχει εξουσιοδοτηθεί</string>
+    <string name="shell_not_running">Δεν τρέχει</string>
+    <string name="shell_unavailable">Μη διαθέσιμο</string>
+
+    <!-- Permission / MainActivity -->
+    <string name="perm_all_files_title">Απαιτείται πρόσβαση σε όλα τα αρχεία</string>
+    <string name="perm_all_files_later">Αργότερα</string>
+    <string name="perm_all_files_grant">Μεταβείτε στην εξουσιοδότηση</string>
+    <string name="perm_all_files_reason">Το XPatch χρειάζεται αυτή την άδεια για να γράψει το scope ενότητας στον κατάλογο Android/media της εφαρμογής στόχου, αλλιώς το ενσωματωμένο εφαρμογή δεν μπορεί να διαβάσει το scope. Παρακαλώ εξουσιοδοτήστε πρώτα στις ρυθμίσεις συστήματος.</string>
+
+    <!-- Markdown -->
+    <string name="markdown_image_prefix">[Εικόνα] </string>
+
+    <!-- Backup archive categories -->
+    <string name="backup_category_settings_title">Ρυθμίσεις</string>
+    <string name="backup_category_settings_summary">Εμφάνιση, δημιουργία, scope και προτιμήσεις ιστορικού</string>
+    <string name="backup_category_scope_title">Scope &amp; Ενότητες</string>
+    <string name="backup_category_scope_summary">Εναλλαγές ενότητας, scopes, API ενότητας και προστασία</string>
+    <string name="backup_category_signatures_title">Υπογραφές</string>
+    <string name="backup_category_signatures_summary">Προεπιλεγμένα αρχεία υπογραφών και προσαρμοσμένα πιστοποιητικά</string>
+    <string name="backup_category_history_title">Ιστορικό δημιουργίας &amp; Σημεία εξαγωγής</string>
+    <string name="backup_category_history_summary">Παράμετροι, πληροφορίες δημιουργίας και τοποθεσίες εξαγωγής για κάθε δημιουργία</string>
+    <string name="backup_category_artifacts_title">Αποτελέσματα δημιουργίας</string>
+    <string name="backup_category_artifacts_summary">Αρχεία APK για κάθε αρχείο ιστορικού; πρέπει να αντιγράψετε μαζί το ιστορικό δημιουργίας</string>
+    <string name="backup_category_logs_title">Αρχεία κρασμάτων</string>
+    <string name="backup_category_logs_summary">Αναφορές κρασμάτων διαχειριστή και καταστήματος</string>
+    <string name="backup_category_runtime_title">Αρχεία χρόνου εκτέλεσης</string>
+    <string name="backup_category_runtime_summary">Αρχεία καταγραφής ενότητας για εφαρμογές στόχου υπό Android/data; εξαιρεί ιδιωτικούς καταλόγους εφαρμογών, μόνο αντίγραφο ασφαλείας, χωρίς επαναφορά</string>
+    <string name="backup_category_cache_title">Αποθήκευμα αποθετηρίου</string>
+    <string name="backup_category_cache_summary">Ευρετήριο αποθετηρίου ενότητας και περιγραφές ενότητας</string>
+    <string name="backup_require_one">Παρακαλώ επιλέξτε τουλάχιστον ένα αντικείμενο αντιγράφου ασφαλείας</string>
+    <string name="backup_writing_manifest">Γράψιμο μανιφέστου</string>
+    <string name="backup_writing_settings">Γράψιμο ρυθμίσεων</string>
+    <string name="backup_writing_scope_module">Γράψιμο scope και ενότητας</string>
+
+    <!-- Swipeable notification banners -->
+    <string name="home_banner_ignore">Αγνόηση</string>
+    <string name="home_banner_restart">Επανεκκίνηση</string>
+    <string name="home_guard_reenable">Επανενεργοποίηση</string>
+    <string name="home_modules_count">%1$d ενότητες</string>
+
+    <!-- Patch progress -->
+    <string name="patch_elapsed_min_sec">%1$d λεπτά %2$02d δευτερόλεπτα</string>
+    <string name="patch_elapsed_sec">%1$d δευτερόλεπτα</string>
+
+    <!-- Pull to refresh -->
+    <string name="pull_refresh_pull">Κάνε προς τα κάτω για ανανέωση</string>
+    <string name="pull_refresh_release">Απέλασε για ανανέωση</string>
+    <string name="pull_refresh_refreshing">Ανανέωση…</string>
+    <string name="pull_refresh_complete">Η ανανέωση ολοκληρώθηκε</string>
+
+    <!-- User picker -->
+    <string name="user_picker_current">Τρέχων</string>
+    <string name="user_picker_install_to">Εγκατάσταση σε</string>
+    <string name="user_picker_cancel">Ακύρωση</string>
+    <string name="user_picker_install_manager_note">Θα εγκατασταθεί επίσης ο διαχειριστής στον στόχο χρήστη</string>
+
+    <!-- About screen -->
+    <string name="about_check_timeout">Ο έλεγχος έχει λήξει</string>
+    <string name="about_up_to_date">Έχετε ήδη την τελευταία έκδοση</string>
+    <string name="about_need_install_permission">Παρακαλώ δώστε άδεια "Εγκατάσταση από άγνωστες πηγές" πρώτα</string>
+    <string name="about_downloading_background">Έχει αρχέσει η κατάτευση στο παρασκήνιο</string>
+    <string name="about_group_version">Έκδοση</string>
+    <string name="about_check_updates">Έλεγχος για ενημερώσεις</string>
+    <string name="about_changelog">Λόγος αλλαγών</string>
+    <string name="about_receive_beta">Λήψη ενημερώσεων beta</string>
+    <string name="about_download_install">Λήψη και εγκατάσταση v%s</string>
+    <string name="about_downloading_percent">Κατέβασμα %d%%</string>
+    <string name="about_github_releases">GitHub Releases</string>
+    <string name="about_group_more">Περισσότερα</string>
+    <string name="about_disclaimer">Αποποίηση ευθυνών</string>
+    <string name="about_project_home">Ιστοσελίδα έργου</string>
+    <string name="about_acknowledgements">Ειδικές ευχαριστίες</string>
+    <string name="about_acknowledgements_sub">Έργο ευχαριστιών</string>
+    <string name="about_open_source_license">Άδεια ανοικτού κώδικα</string>
+    <string name="about_open_source_license_sub">GPL-3.0 και άδειες τρίτων</string>
+    <string name="about_user_group">Ομάδα συνομιλίας χρηστών</string>
+    <string name="about_user_group_sub">Ομάδα συνομιλίας Kara Chu</string>
+    <string name="about_feedback_email">Email σχολίων</string>
+    <string name="about_new_version">Βρέθηκε νέα έκδοση v%s</string>
+    <string name="about_later">Αργότερα</string>
+    <string name="about_download_install_dialog">Λήψη και εγκατάσταση</string>
+    <string name="about_current_to_latest">Τρέχουσα v%s → Τελευταία v%s</string>
+    <string name="about_update_failed">Η ενημέρωση απέτυχε</string>
+    <string name="about_know_it">Έχω καταλάβει</string>
+    <string name="about_enable">Ενεργοποίηση</string>
+    <string name="about_beta_warning">Οι εκδόσεις beta ενδέχεται να είναι ασταθείς.</string>
+    <string name="about_checking">Έλεγχος</string>
+    <string name="about_already_latest">Έχετε ήδη την τελευταία έκδοση</string>
+    <string name="about_failed">Απέτυχε</string>
+
+    <!-- Acknowledgements -->
+    <string name="ack_title">Ειδικές ευχαριστίες</string>
+    <string name="ack_intro">Το XPatch βασίζεται σε πολλά εξαιρετικά έργα, ευχαριστούμε τα ακόλουθα έργα και τους συγγραφείς τους για την συνεισφορά τους. Αν είστε ο σχετικός δικός και έχετε ένδειξη σχετικά με την απο مساءلة, παρακαλώ ενημερώστε μας μέσω του email σχολίων στη σελίδα About, θα επαληθεύσουμε και θα τα χειριστούμε σύντομα.</string>
+    <string name="ack_contributors_note">Ειδικές ευχαριστίες σε όλους τους φίλους που παρέχουν προτάσεις</string>
+    <string name="ack_entry_lsplant_meta">LGPL-3.0 · ART Hook backend</string>
+    <string name="ack_entry_dobby_meta">Apache-2.0 · Inline Hook backend</string>
+    <string name="ack_entry_xdl_meta">MIT · Android dynamic linking and internal symbol resolution</string>
+    <string name="ack_entry_fpa_meta">GPL-3.0 · Injection process and module loading solution reference</string>
+    <string name="ack_entry_lspatch_meta">GPL-3.0 · Root-free patch solution design</string>
+    <string name="ack_entry_npatch_meta">GPL-3.0 · Patch loader design</string>
+    <string name="ack_entry_androidhiddenapibypass_meta">Apache-2.0 · Hidden API bypass (org.lsposed.hidden.*)</string>
+    <string name="ack_entry_xposedbridge_meta">Apache-2.0 · Legacy Xposed API (xp89 wrapper)</string>
+    <string name="ack_entry_libxposed_meta">Apache-2.0 · Modern API (xp100~xp102 wrapper)</string>
+    <string name="ack_entry_aosp_meta">Apache-2.0 · Platform classes and utility code snippets</string>
+    <string name="ack_entry_mtdoc_provider_meta">Referencing MT Manager's DocumentsProvider access protocol, this project is independently implemented</string>
+    <string name="ack_entry_androidliquidglass_meta">Apache-2.0 · Liquid glass effect library (backdrop)</string>
+    <string name="ack_entry_miuix_meta">Apache-2.0 · Compose Multiplatform UI component library</string>
+    <string name="ack_entry_shizuku_meta">Apache-2.0 · Root-free installation channel</string>
+    <string name="ack_entry_apksig_meta">Apache-2.0 · APK signing</string>
+    <string name="ack_entry_jetpack_compose_meta">Apache-2.0 · Foundation library and UI framework</string>
+
+    <!-- Apk file browser -->
+    <string name="apk_browser_search_placeholder">Αναζήτηση APK στον κατάλογο</string>
+    <string name="apk_browser_missing_all_files">Λείπει η πρόσβαση σε όλα τα αρχεία</string>
+    <string name="apk_browser_missing_storage">Λείπει άδεια αποθήκευσης</string>
+    <string name="apk_browser_authorize_subtitle">Περιήγηση σε καταλόγους αποθήκευσης μετά την εξουσιοδότηση</string>
+    <string name="apk_browser_go_authorize">Εξουσιοδότηση</string>
+    <string name="apk_browser_reading_dir">Ανάγνωση καταλόγου…</string>
+    <string name="apk_browser_cannot_read_dir">Δεν μπορώ να διαβάσω αυτόν τον κατάλογο</string>
+    <string name="apk_browser_default_dir">Προεπιλεγμένος κατάλογος</string>
+    <string name="apk_browser_folder_header">Φακέλοι</string>
+    <string name="apk_browser_subtitle_folder">Φακέλος</string>
+    <string name="apk_browser_apk_header">Αρχεία APK</string>
+    <string name="apk_browser_no_items">Καμία υποφακέλοια ή αρχεία APK</string>
+    <string name="apk_browser_no_match">Καμία ההתאמה με "%s"</string>
+    <string name="apk_browser_current_dir">Τρέχων κατάλογος</string>
+    <string name="apk_browser_remove_bookmark">Κατάργηση σελιδοδεσμά</string>
+    <string name="apk_browser_add_bookmark">Προσθήκη σελιδοδεσμά</string>
+    <string name="apk_browser_up_dir">Γονικός κατάλογος</string>
+    <string name="apk_browser_refresh">Ανανέωση</string>
+    <string name="apk_browser_internal_storage">Εσωτερική αποθήκευση</string>
+
+    <!-- Config screen -->
+    <string name="config_nosign_profile_name">Χωρίς υπογραφή</string>
+    <string name="config_bypass_none_name">Καθόλου (Κλειστό)</string>
+    <string name="config_bypass_none_desc">Μη εγκατάσταση παρακάμψης υπογραφής</string>
+    <string name="config_bypass_nosource_name">Χωρίς πηγή (Java παρακάμψη υπογραφής)</string>
+    <string name="config_bypass_nosource_desc">Αντικατάσταση Java ερωτημάτων υπογραφής μόνο</string>
+    <string name="config_bypass_basic_name">Βασικό (επίπεδο Java)</string>
+    <string name="config_bypass_basic_desc">Ψεῦσμα επιπέδου Java (προκαθορισμένο)</string>
+    <string name="config_bypass_strict_name">Σtevο (επισκόπηση επαλήθευσης)</string>
+    <string name="config_bypass_strict_desc">Επιπρόσερο λαβ reversed σκληρῶν ερωτημάτων υπογραφής</string>
+    <string name="config_bypass_plt_name">PLT (αναμόρφωση GOT, πειραματικό)</string>
+    <string name="config_bypass_plt_desc">Μετάγραμμα GOT χωρῶν φορτωμένων βιβλιοθηκῶν</string>
+    <string name="config_bypass_file_name">Αρχείο (επίπεδο αρχείου)</string>
+    <string name="config_bypass_file_desc">Ψεῦσμα βাইট ανάγνωσης κατά διαδρομή</string>
+    <string name="config_bypass_seccomp_name">Seccomp (αναμόρφωση εγγενούς επιπέδου)</string>
+    <string name="config_bypass_seccomp_desc">Αναμόρφωση εγγενούς επιπέδου ἀναγνώσεως</string>
+    <string name="config_bypass_extreme_name">Εκτοπ (υψηλότερο επίπεδο)</string>
+    <string name="config_bypass_extreme_desc">Τrienαις καλύψεως ἐπικαλύψεως</string>
+    <string name="config_hook_xplant">Προκαθορισμένο κινητήρα, καλύτερη συμβατότητα</string>
+    <string name="config_hook_noinline">Συντηρητική βελτιστοποίηση ενσωμάτωσης</string>
+    <string name="config_hook_pine">Εναλλακτικός κινητήρας</string>
+    <string name="config_bypass_custom">Προσαρμοσμένο</string>
+    <string name="config_copied_package">Αντιγράφηκε %s</string>
+    <string name="config_copied_artifact_path">Αντιγράφηκε διαδρομή προϊόντος</string>
+    <string name="config_reusable_artifact">Έχει ήδη συσκευαστεί με ίδια διαμόρφωση · %s · %s</string>
+    <string name="config_reuse">Αναχρησιμοποίηση</string>
+    <string name="config_install_to">Εγκατάσταση σε</string>
+    <string name="config_hook_core_title">Hook Core</string>
+    <string name="config_sign_bypass_title">Παρακάμψη Υπογραφής</string>
+    <string name="config_version_info">Πληροφορίες Έκδοσης</string>
+    <string name="config_version_name">Όνομα Έκδοσης</string>
+    <string name="config_version_code">Κωδικός Έκδοσης</string>
+    <string name="config_keep_original">Κρατήστε την αρχική τιμή</string>
+    <string name="config_packaging_options">Επιλογές Συσκευασίας</string>
+    <string name="config_file_provider">Παρόχος Αρχείων</string>
+    <string name="config_file_provider_sub">Ένσαρση DocumentsProvider προσβασιμότητας συστατικού</string>
+    <string name="config_path_obfuscation">Απεμφούλιση Διαδρομής Ένσαρσης</string>
+    <string name="config_path_obfuscation_sub">Αφαίρεση xp/* εισαγωγών και κλάσεων manifeste</string>
+    <string name="config_keep_crash_permission">Κρατήστε άδεια ειδοποίησης καύσης ενότητας</string>
+    <string name="config_keep_crash_permission_sub">Κρατήστε δηλώσεις αδειών για να λαμβάνετε ειδοποιήσεις καύσης</string>
+    <string name="config_force_overlay_install">Εναγορσική επικαλύπτη εγκατάσταση</string>
+    <string name="config_force_overlay_install_sub">Κρατήστε δεδομένα στην επαναεγκατάσταση όταν οι υπογραφές διαφέρουν (απαιτείται Shizuku)</string>
+    <string name="config_force_overlay_not_supported">Η εντατική επικαλύπτη εγκατάσταση δεν υποστηρίζεται στο τρέχον περιβάλλον</string>
+    <string name="config_estimated_size">Ανέাকτιμενο μέγεθος: %s+</string>
+    <string name="config_cannot_force_overlay">Δεν μπορεί να ενεργοποιηθεί η εντατική επικαλύπτη εγκατάσταση</string>
+    <string name="config_existing_artifact">Υπάρχει προϊόν identical διαμόρφωσης</string>
+    <string name="config_reuse_artifact">Αναχρησιμοποίηση προϊόντος</string>
+    <string name="config_repackage">Επανασυσκευασία</string>
+    <string name="config_cancel">Ακύρωση</string>
+    <string name="config_keep_original_signature">Κρατήστε την αρχική υπογραφή πακέτου</string>
+    <string name="config_builtin_cert">Ενσωματωμένο πιστοποιητικό</string>
+    <string name="config_custom_cert">Προσαρμοσμένο πιστοποιητικό</string>
+    <string name="config_cert_title">Πιστοποιητικό Υπογραφής</string>
+    <string name="config_keep_original_package_signature">Κρατήστε την αρχική υπογραφή</string>
+    <string name="config_more_options">Περισσότερες επιλογές</string>
+    <string name="config_expand">Επέκταση</string>
+    <string name="config_collapse">Σύμπτυξη</string>
+    <string name="config_package">Συσκευασία</string>
+</resources>
