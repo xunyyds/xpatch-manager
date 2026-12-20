@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
 import android.widget.Toast;
+import io.xpatch.core.crash.CrashCapture;
 import io.xpatch.core.module.ModuleLoader;
 import io.xpatch.core.module.RemoteModule;
 import io.xpatch.core.module.RemoteModuleProvider;
@@ -75,7 +76,7 @@ public class XpInit {
 
     private static final String MODULE_PENDING_PREFIX = "xpatch-module-pending-";
     private static final String MODULE_COUNTS_FILE = "xpatch-module-crash-counts.txt";
-    private static final String CRASH_RECORD_SUFFIX = ".xpcr";
+    private static final String CRASH_RECORD_SUFFIX = ".xcr";
     private static final String EXTERNAL_CRASH_DIR = ".crash";
     private static final String PRIVATE_CRASH_DIR = "xpatch-crash";
     private static final int MODULE_CRASH_THRESHOLD = 3;
@@ -131,6 +132,7 @@ public class XpInit {
             @Override
             public void run() throws Throwable {
                 if (initHookCore()) {
+                    CrashCapture.onNativeLoaded();
                     NativeLoader.markLoadedByHookCore();
                 } else {
                     XpHook.log0(TAG, "hook_core.dex 未能初始化：Java 层过签仍可用，native 特性降级");
@@ -162,6 +164,14 @@ public class XpInit {
                     return;
                 }
                 createAppContext();
+            }
+        });
+        runStep("crashExitInfo", failed, new Step() {
+            @Override
+            public void run() throws Throwable {
+                if (AppEnv.appContext != null) {
+                    CrashCapture.onContextReady(AppEnv.appContext);
+                }
             }
         });
         runStep("remoteAccessBridge", failed, new Step() {
@@ -203,10 +213,15 @@ public class XpInit {
         });
         if (failed.isEmpty()) {
             succeeded = true;
+            CrashCapture.stage("completed");
+            CrashCapture.complete();
+            CrashCapture.afterInit();
             XpHook.log0(TAG, "初始化完成：全部步骤成功（进程=" + AppEnv.processName
                     + "，签名模式=" + AppEnv.sig_mode + "）");
             return;
         }
+        CrashCapture.stage("failed");
+        CrashCapture.afterInit();
         XpHook.log0(TAG, "init failed steps=" + failed);
     }
 
@@ -219,8 +234,10 @@ public class XpInit {
     }
 
     private static void runStep(String name, List<String> failed, Step step) {
+        CrashCapture.stage(name);
         try {
             step.run();
+            CrashCapture.stage(name + ":ok");
         } catch (Throwable th) {
             failed.add(name + "(" + th.getClass().getSimpleName() + ": " + th.getMessage() + ")");
             XpHook.log0(TAG, "步骤 " + name + " 失败：" + Log.getStackTraceString(th));
@@ -293,6 +310,7 @@ public class XpInit {
             XpHook.log0(TAG, "hook_core 加载异常：" + Log.getStackTraceString(th));
         }
         if (nativeLoaded) {
+            CrashCapture.onNativeLoaded();
             String loadedPath = NativeLoader.loadedPath();
             XpHook.log0(TAG, "hook_core 已加载：" + (loadedPath == null ? "未知路径" : loadedPath));
         } else {

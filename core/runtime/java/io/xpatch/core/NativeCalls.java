@@ -13,11 +13,6 @@ public class NativeCalls {
 
     public static native int crash_init(String dir, int sdkInt, String process);
 
-    public static native int crash_crumb(int kind, int code, long payload);
-
-    public static native int crash_registerModule(long start, long end, int kind, String packageName,
-                                                   long versionCode, long fingerprint);
-
     public static boolean loaded() {
         return NativeLoader.isLoaded();
     }

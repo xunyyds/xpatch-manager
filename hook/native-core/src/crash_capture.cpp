@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <cstdio>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/syscall.h>
@@ -19,29 +20,12 @@
 
 namespace {
 
-constexpr size_t HEADER_SIZE = 144;
-constexpr size_t FRAME_SIZE = 28;
-constexpr size_t MAP_SIZE = 48;
-constexpr size_t MODULE_SIZE = 85;
-constexpr size_t CRUMB_SIZE = 19;
-constexpr size_t FOOTER_SIZE = 8;
 constexpr size_t MAX_FRAMES = 64;
 constexpr size_t MAX_MAPS = 128;
-constexpr size_t MAX_MODULES = 16;
-constexpr size_t MAX_CRUMBS = 64;
 constexpr size_t MAX_READABLE_RANGES = 1024;
 constexpr size_t ALT_STACK_SIZE = 128 * 1024;
-constexpr size_t RECORD_SIZE =
-    HEADER_SIZE + MAX_FRAMES * FRAME_SIZE + MAX_MAPS * MAP_SIZE +
-    MAX_MODULES * MODULE_SIZE + MAX_CRUMBS * CRUMB_SIZE + FOOTER_SIZE;
-constexpr uint16_t VERSION = 1;
-constexpr uint8_t ABI_ARM64 = 1;
-constexpr uint8_t ABI_ARMV7 = 2;
-constexpr uint8_t ABI_X86_64 = 3;
-constexpr uint32_t MAP_INDEX_UNMAPPED = 0xFFFF;
-constexpr uint32_t FLAG_CRUMB_OVERFLOW = 0x00000001;
-constexpr uint32_t FLAG_FRAME_OVERFLOW = 0x00000002;
-constexpr uint32_t FLAG_MAP_OVERFLOW = 0x00000004;
+constexpr size_t TEXT_CAPACITY = 64 * 1024;
+constexpr uint32_t MAP_INDEX_UNMAPPED = 0xFFFFFFFFu;
 
 struct Frame {
     uint64_t pc;
@@ -54,27 +38,8 @@ struct MapEntry {
     uint64_t start;
     uint64_t end;
     uint64_t offset;
-    uint32_t module_id;
-    uint8_t build_id[20];
-};
-
-struct ModuleEntry {
-    uint32_t id;
-    uint8_t kind;
-    uint8_t package[64];
-    uint64_t version_code;
-    uint64_t fingerprint;
-};
-
-struct ModuleRange {
-    uint64_t start;
-    uint64_t end;
-};
-
-struct PreviousAction {
-    struct sigaction action;
-    bool valid;
-    bool simple;
+    char path[192];
+    bool has_path;
 };
 
 struct Frames {
@@ -117,62 +82,91 @@ struct AddressSpace {
     }
 };
 
+struct PreviousAction {
+    struct sigaction action;
+    bool valid;
+    bool simple;
+};
+
+struct TextBuilder {
+    char *data;
+    size_t len;
+    size_t cap;
+
+    void text(const char *value) {
+        if (value == nullptr) return;
+        size_t count = std::strlen(value);
+        if (len + count > cap) count = cap - len;
+        std::memcpy(data + len, value, count);
+        len += count;
+    }
+
+    void number(uint64_t value) {
+        char digits[24];
+        size_t count = 0;
+        if (value == 0) {
+            digits[count++] = '0';
+        } else {
+            while (value > 0) {
+                digits[count++] = static_cast<char>('0' + value % 10);
+                value /= 10;
+            }
+        }
+        for (size_t i = count; i > 0; --i) {
+            if (len < cap) data[len++] = digits[i - 1];
+        }
+    }
+
+    void hex(uint64_t value) {
+        static const char kHex[] = "0123456789abcdef";
+        char digits[16];
+        size_t count = 0;
+        if (value == 0) {
+            digits[count++] = '0';
+        } else {
+            while (value > 0) {
+                digits[count++] = kHex[value & 0xF];
+                value >>= 4;
+            }
+        }
+        if (len + 2 < cap) {
+            data[len++] = '0';
+            data[len++] = 'x';
+        }
+        for (size_t i = count; i > 0; --i) {
+            if (len < cap) data[len++] = digits[i - 1];
+        }
+    }
+
+    void line(const char *key, const char *value) {
+        text(key);
+        if (len < cap) data[len++] = '=';
+        text(value);
+        if (len < cap) data[len++] = '\n';
+    }
+
+    void lineNumber(const char *key, uint64_t value) {
+        text(key);
+        if (len < cap) data[len++] = '=';
+        number(value);
+        if (len < cap) data[len++] = '\n';
+    }
+};
+
 std::atomic<bool> g_in_handler{false};
 std::atomic<bool> g_initialized{false};
-std::atomic<uint32_t> g_crumb_count{0};
-std::atomic<bool> g_crumb_overflow{false};
-std::atomic<uint32_t> g_module_count{0};
-std::atomic<uint32_t> g_next_module_id{1};
-std::atomic_flag g_module_lock = ATOMIC_FLAG_INIT;
-
-std::atomic<uint64_t> g_crumb_ts[MAX_CRUMBS]{};
-std::atomic<uint64_t> g_crumb_payload[MAX_CRUMBS]{};
-std::atomic<uint32_t> g_crumb_meta[MAX_CRUMBS]{};
-std::atomic<uint32_t> g_crumb_seq[MAX_CRUMBS]{};
-std::atomic<uint32_t> g_crumb_serial[MAX_CRUMBS]{};
-std::atomic_flag g_crumb_lock[MAX_CRUMBS]{};
-ModuleEntry g_modules[MAX_MODULES]{};
-ModuleRange g_module_ranges[MAX_MODULES]{};
-uint8_t g_buffer[RECORD_SIZE]{};
+AddressSpace g_space{};
+Frames g_frames{};
+uint8_t g_thread_name[16]{};
+uint8_t g_process_name[64]{};
+uint32_t g_sdk_int = 0;
 PreviousAction g_previous[6]{};
 void *g_old_stack = nullptr;
 int g_dir_fd = -1;
-uint8_t g_process_name[64]{};
-uint32_t g_sdk_int = 0;
+char g_text[TEXT_CAPACITY]{};
 
 constexpr int SIGNAL_LIST[6] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
 static_assert(std::atomic<bool>::is_always_lock_free);
-static_assert(std::atomic<uint32_t>::is_always_lock_free);
-static_assert(std::atomic<uint64_t>::is_always_lock_free);
-static_assert(RECORD_SIZE == 10664);
-
-inline void put_u16(uint8_t *p, uint16_t v) {
-    p[0] = static_cast<uint8_t>(v & 0xFF);
-    p[1] = static_cast<uint8_t>((v >> 8) & 0xFF);
-}
-
-inline void put_u32(uint8_t *p, uint32_t v) {
-    p[0] = static_cast<uint8_t>(v & 0xFF);
-    p[1] = static_cast<uint8_t>((v >> 8) & 0xFF);
-    p[2] = static_cast<uint8_t>((v >> 16) & 0xFF);
-    p[3] = static_cast<uint8_t>((v >> 24) & 0xFF);
-}
-
-inline void put_u64(uint8_t *p, uint64_t v) {
-    put_u32(p, static_cast<uint32_t>(v & 0xFFFFFFFFu));
-    put_u32(p + 4, static_cast<uint32_t>(v >> 32));
-}
-
-void copy_c_str(const uint8_t *src, size_t src_cap, uint8_t *dst, size_t dst_cap) {
-    size_t len = 0;
-    while (len < src_cap && src[len] != 0) ++len;
-    if (len > dst_cap) len = dst_cap;
-    if (len > 0) std::memcpy(dst, src, len);
-}
-
-uint32_t thread_id_u32() {
-    return static_cast<uint32_t>(syscall(SYS_gettid));
-}
 
 uint64_t now_ms() {
     timespec ts{};
@@ -181,16 +175,8 @@ uint64_t now_ms() {
            static_cast<uint64_t>(ts.tv_nsec) / 1000000u;
 }
 
-uint8_t abi_of_target() {
-#if defined(__aarch64__)
-    return ABI_ARM64;
-#elif defined(__arm__)
-    return ABI_ARMV7;
-#elif defined(__x86_64__)
-    return ABI_X86_64;
-#else
-    return 0;
-#endif
+uint32_t thread_id_u32() {
+    return static_cast<uint32_t>(syscall(SYS_gettid));
 }
 
 int signal_index(int sig) {
@@ -200,48 +186,11 @@ int signal_index(int sig) {
     return -1;
 }
 
-int record_crumb(uint8_t kind, uint16_t code, uint64_t payload) {
-    uint32_t number = g_crumb_count.fetch_add(1, std::memory_order_acq_rel);
-    if (number >= MAX_CRUMBS) g_crumb_overflow.store(true, std::memory_order_relaxed);
-    size_t index = static_cast<size_t>(number) % MAX_CRUMBS;
-    if (g_crumb_lock[index].test_and_set(std::memory_order_acquire)) return 0;
-    uint32_t seq = g_crumb_seq[index].load(std::memory_order_relaxed);
-    g_crumb_seq[index].store(seq + 1, std::memory_order_release);
-    g_crumb_ts[index].store(now_ms(), std::memory_order_relaxed);
-    g_crumb_payload[index].store(payload, std::memory_order_relaxed);
-    g_crumb_meta[index].store(
-        static_cast<uint32_t>(kind) | (static_cast<uint32_t>(code) << 8),
-        std::memory_order_relaxed);
-    g_crumb_serial[index].store(number, std::memory_order_release);
-    g_crumb_seq[index].store(seq + 2, std::memory_order_release);
-    g_crumb_lock[index].clear(std::memory_order_release);
-    return 0;
-}
-
-int register_module(uint64_t start, uint64_t end, uint8_t kind, const char *package,
-                    uint64_t version_code, uint64_t fingerprint) {
-    while (g_module_lock.test_and_set(std::memory_order_acquire)) {
-    }
-    uint32_t count = g_module_count.load(std::memory_order_relaxed);
-    if (static_cast<size_t>(count) >= MAX_MODULES) {
-        g_module_lock.clear(std::memory_order_release);
-        return -1;
-    }
-    uint32_t id = g_next_module_id.fetch_add(1, std::memory_order_relaxed);
-    ModuleEntry entry{};
-    entry.id = id;
-    entry.kind = kind;
-    const uint8_t *package_bytes = reinterpret_cast<const uint8_t *>(package);
-    size_t package_len = 0;
-    while (package_len < 64 && package_bytes[package_len] != 0) ++package_len;
-    std::memcpy(entry.package, package_bytes, package_len);
-    entry.version_code = version_code;
-    entry.fingerprint = fingerprint;
-    g_modules[count] = entry;
-    g_module_ranges[count] = ModuleRange{start, end};
-    g_module_count.store(count + 1, std::memory_order_release);
-    g_module_lock.clear(std::memory_order_release);
-    return 0;
+void copy_c_str(const uint8_t *src, size_t src_cap, uint8_t *dst, size_t dst_cap) {
+    size_t len = 0;
+    while (len < src_cap && src[len] != 0) ++len;
+    if (len > dst_cap) len = dst_cap;
+    if (len > 0) std::memcpy(dst, src, len);
 }
 
 bool parse_hex(const char *line, size_t len, size_t *pos, uint64_t *out) {
@@ -269,17 +218,6 @@ bool parse_hex(const char *line, size_t len, size_t *pos, uint64_t *out) {
     return true;
 }
 
-uint32_t module_id_for_address(uint64_t pc) {
-    uint32_t count = g_module_count.load(std::memory_order_acquire);
-    if (count > MAX_MODULES) count = MAX_MODULES;
-    for (uint32_t i = 0; i < count; ++i) {
-        if (pc >= g_module_ranges[i].start && pc < g_module_ranges[i].end) {
-            return g_modules[i].id;
-        }
-    }
-    return 0;
-}
-
 bool parse_map_line(const char *line, size_t len, MapEntry *out, bool *readable,
                     bool *executable) {
     if (len < 10) return false;
@@ -303,8 +241,18 @@ bool parse_map_line(const char *line, size_t len, MapEntry *out, bool *readable,
     out->start = start;
     out->end = end;
     out->offset = offset;
-    out->module_id = module_id_for_address(start);
-    std::memset(out->build_id, 0, sizeof(out->build_id));
+    out->has_path = false;
+    out->path[0] = 0;
+    for (size_t i = pos; i + 1 < len; ++i) {
+        if (line[i] == ' ' && line[i + 1] == '/') {
+            size_t path_len = len - i - 1;
+            if (path_len >= sizeof(out->path)) path_len = sizeof(out->path) - 1;
+            std::memcpy(out->path, line + i + 1, path_len);
+            out->path[path_len] = 0;
+            out->has_path = true;
+            break;
+        }
+    }
     return true;
 }
 
@@ -464,135 +412,6 @@ Frames capture_frames(uint64_t pc, uint64_t sp, uint64_t fp, uint64_t lr,
     return frames;
 }
 
-void fill_header(uint8_t *buffer, uint32_t signal, uint32_t sigcode, uint64_t fault_addr,
-                 const uint8_t *process, size_t process_len, const uint8_t *thread_name,
-                 size_t thread_name_len, uint32_t sdk_int, uint16_t frames_len,
-                 uint16_t maps_len, uint16_t modules_len, uint16_t crumbs_len,
-                 uint32_t record_size, uint32_t flags) {
-    uint8_t proc_buf[64]{};
-    uint8_t name_buf[16]{};
-    copy_c_str(process, process_len, proc_buf, sizeof(proc_buf));
-    copy_c_str(thread_name, thread_name_len, name_buf, sizeof(name_buf));
-    buffer[0] = 'X';
-    buffer[1] = 'P';
-    buffer[2] = 'C';
-    buffer[3] = 'R';
-    put_u16(buffer + 4, VERSION);
-    buffer[6] = abi_of_target();
-    buffer[7] = static_cast<uint8_t>(sizeof(void *));
-    put_u32(buffer + 8, flags);
-    put_u32(buffer + 12, static_cast<uint32_t>(getpid()));
-    put_u32(buffer + 16, static_cast<uint32_t>(getuid()));
-    put_u32(buffer + 20, thread_id_u32());
-    put_u32(buffer + 24, sdk_int);
-    put_u64(buffer + 28, now_ms());
-    put_u32(buffer + 36, signal);
-    put_u32(buffer + 40, sigcode);
-    put_u64(buffer + 44, fault_addr);
-    std::memcpy(buffer + 52, proc_buf, 64);
-    std::memcpy(buffer + 116, name_buf, 16);
-    put_u16(buffer + 132, frames_len);
-    put_u16(buffer + 134, maps_len);
-    put_u16(buffer + 136, modules_len);
-    put_u16(buffer + 138, crumbs_len);
-    put_u32(buffer + 140, record_size);
-}
-
-void write_frames(uint8_t *buffer, const Frames &frames) {
-    size_t offset = HEADER_SIZE;
-    for (size_t i = 0; i < frames.len; ++i) {
-        const Frame &frame = frames.items[i];
-        put_u64(buffer + offset, frame.pc);
-        put_u64(buffer + offset + 8, frame.sp);
-        put_u64(buffer + offset + 16, frame.fp);
-        put_u32(buffer + offset + 24, frame.map_index);
-        offset += FRAME_SIZE;
-    }
-}
-
-void write_maps(uint8_t *buffer, const AddressSpace &space, size_t count) {
-    if (count > MAX_MAPS) count = MAX_MAPS;
-    size_t offset = HEADER_SIZE + MAX_FRAMES * FRAME_SIZE;
-    for (size_t i = 0; i < count; ++i) {
-        const MapEntry &map = space.maps[i];
-        put_u64(buffer + offset, map.start);
-        put_u64(buffer + offset + 8, map.end);
-        put_u64(buffer + offset + 16, map.offset);
-        put_u32(buffer + offset + 24, map.module_id);
-        std::memcpy(buffer + offset + 28, map.build_id, 20);
-        offset += MAP_SIZE;
-    }
-}
-
-void write_modules(uint8_t *buffer, size_t count) {
-    if (count > MAX_MODULES) count = MAX_MODULES;
-    size_t offset = HEADER_SIZE + MAX_FRAMES * FRAME_SIZE + MAX_MAPS * MAP_SIZE;
-    for (size_t i = 0; i < count; ++i) {
-        const ModuleEntry &module = g_modules[i];
-        put_u32(buffer + offset, module.id);
-        buffer[offset + 4] = module.kind;
-        std::memcpy(buffer + offset + 5, module.package, 64);
-        put_u64(buffer + offset + 69, module.version_code);
-        put_u64(buffer + offset + 77, module.fingerprint);
-        offset += MODULE_SIZE;
-    }
-}
-
-void write_crumbs(uint8_t *buffer, size_t count) {
-    size_t offset = HEADER_SIZE + MAX_FRAMES * FRAME_SIZE + MAX_MAPS * MAP_SIZE +
-                    MAX_MODULES * MODULE_SIZE;
-    uint32_t total = g_crumb_count.load(std::memory_order_relaxed);
-    size_t available = total < count ? total : count;
-    if (available > MAX_CRUMBS) available = MAX_CRUMBS;
-    uint32_t start = total - static_cast<uint32_t>(available);
-    for (size_t i = 0; i < available; ++i) {
-        uint32_t number = start + static_cast<uint32_t>(i);
-        size_t index = static_cast<size_t>(number) % MAX_CRUMBS;
-        std::memset(buffer + offset, 0, CRUMB_SIZE);
-        if (g_crumb_serial[index].load(std::memory_order_acquire) != number) {
-            offset += CRUMB_SIZE;
-            continue;
-        }
-        uint32_t seq = g_crumb_seq[index].load(std::memory_order_acquire);
-        if ((seq & 1u) != 0) {
-            offset += CRUMB_SIZE;
-            continue;
-        }
-        uint64_t ts = g_crumb_ts[index].load(std::memory_order_acquire);
-        uint64_t payload = g_crumb_payload[index].load(std::memory_order_acquire);
-        uint32_t meta = g_crumb_meta[index].load(std::memory_order_acquire);
-        if (g_crumb_seq[index].load(std::memory_order_acquire) == seq) {
-            put_u64(buffer + offset, ts);
-            buffer[offset + 8] = static_cast<uint8_t>(meta & 0xFFu);
-            put_u16(buffer + offset + 9, static_cast<uint16_t>(meta >> 8));
-            put_u64(buffer + offset + 11, payload);
-        }
-        offset += CRUMB_SIZE;
-    }
-}
-
-uint32_t compute_flags(bool map_overflow) {
-    uint32_t flags = 0;
-    if (g_crumb_overflow.load(std::memory_order_relaxed)) flags |= FLAG_CRUMB_OVERFLOW;
-    if (map_overflow) flags |= FLAG_MAP_OVERFLOW;
-    return flags;
-}
-
-uint32_t crc32_bytes(const uint8_t *data, size_t len) {
-    uLong crc = crc32(0L, Z_NULL, 0);
-    crc = crc32(crc, reinterpret_cast<const Bytef *>(data), static_cast<uInt>(len));
-    return static_cast<uint32_t>(crc);
-}
-
-void write_footer(uint8_t *buffer, size_t length, bool truncated) {
-    uint32_t crc = crc32_bytes(buffer, length - FOOTER_SIZE);
-    put_u32(buffer + length - 8, crc);
-    buffer[length - 4] = truncated ? 1 : 0;
-    buffer[length - 3] = 0;
-    buffer[length - 2] = 0;
-    buffer[length - 1] = 0;
-}
-
 void read_signal_context(void *context, uint64_t *pc, uint64_t *sp, uint64_t *fp,
                          uint64_t *lr) {
     *pc = 0;
@@ -629,17 +448,6 @@ uint64_t fault_address(void *context) {
     (void) uc;
     return 0;
 #endif
-}
-
-PreviousAction prev_action(int sig) {
-    int index = signal_index(sig);
-    if (index < 0) return PreviousAction{};
-    return g_previous[index];
-}
-
-void set_prev_action(int sig, PreviousAction action) {
-    int index = signal_index(sig);
-    if (index >= 0) g_previous[index] = action;
 }
 
 void get_thread_name(uint8_t out[16]) {
@@ -686,57 +494,72 @@ void get_thread_name(uint8_t out[16]) {
     }
 }
 
-void logcat_line(const char *message) {
-    __android_log_print(ANDROID_LOG_ERROR, "XPatchCrash", "%s", message);
-}
-
-void append_number(char *out, size_t *index, size_t cap, uint64_t value) {
-    char digits[20];
-    size_t count = 0;
-    if (value == 0) {
-        digits[count++] = '0';
-    } else {
-        while (value > 0) {
-            digits[count++] = static_cast<char>('0' + value % 10);
-            value /= 10;
-        }
-    }
-    size_t i = count;
-    while (i > 0) {
-        --i;
-        if (*index < cap) out[(*index)++] = digits[i];
+void append_escaped(TextBuilder *out, const uint8_t *value, size_t cap) {
+    size_t len = 0;
+    while (len < cap && value[len] != 0) ++len;
+    for (size_t i = 0; i < len; ++i) {
+        char c = static_cast<char>(value[i]);
+        if (c == '\n' || c == '\r') c = ' ';
+        if (out->len < out->cap) out->data[out->len++] = c;
     }
 }
 
 void format_name(char out[64], uint64_t ts, uint32_t pid, uint32_t tid) {
     std::memset(out, 0, 64);
     size_t index = 0;
-    append_number(out, &index, 63, ts);
-    if (index < 64) out[index++] = '-';
-    append_number(out, &index, 63, pid);
-    if (index < 64) out[index++] = '-';
-    append_number(out, &index, 63, tid);
-    if (index < 64) out[index++] = '.';
-    const char suffix[] = "xpcr";
-    for (size_t i = 0; i < 4 && index < 63; ++i) out[index++] = suffix[i];
+    auto append = [&out, &index](uint64_t value) {
+        char digits[24];
+        size_t count = 0;
+        if (value == 0) digits[count++] = '0';
+        while (value > 0) {
+            digits[count++] = static_cast<char>('0' + value % 10);
+            value /= 10;
+        }
+        for (size_t i = count; i > 0 && index < 63; --i) out[index++] = digits[i - 1];
+    };
+    append(ts);
+    out[index++] = '-';
+    append(pid);
+    out[index++] = '-';
+    append(tid);
+    out[index++] = '-';
+    const char suffix[] = "native.xcr";
+    for (size_t i = 0; i < sizeof(suffix) - 1 && index < 63; ++i) out[index++] = suffix[i];
+    out[index] = 0;
 }
 
-void publish_record(const uint8_t *buffer, size_t length, int dir_fd, uint32_t pid, uint32_t tid,
-                    uint64_t ts) {
+void publish_record(size_t length, int dir_fd, uint32_t pid, uint32_t tid, uint64_t ts) {
     char name[64];
     format_name(name, ts, pid, tid);
-    int fd = openat(dir_fd, name, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    char temp_name[72];
+    size_t len = 0;
+    while (len < 63 && name[len] != 0) {
+        temp_name[len] = name[len];
+        ++len;
+    }
+    const char suffix[] = ".tmp";
+    for (size_t i = 0; i < 4; ++i) temp_name[len++] = suffix[i];
+    temp_name[len] = 0;
+    int fd = openat(dir_fd, temp_name, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     if (fd < 0) {
-        logcat_line("openat failed");
+        __android_log_print(ANDROID_LOG_ERROR, "XPatchCrash", "openat failed");
         return;
     }
     size_t written = 0;
     while (written < length) {
-        ssize_t n = write(fd, buffer + written, length - written);
+        ssize_t n = write(fd, g_text + written, length - written);
         if (n <= 0) break;
         written += static_cast<size_t>(n);
     }
     close(fd);
+    if (written != length) {
+        unlinkat(dir_fd, temp_name, 0);
+        return;
+    }
+    if (renameat(dir_fd, temp_name, dir_fd, name) != 0) {
+        unlinkat(dir_fd, temp_name, 0);
+        __android_log_print(ANDROID_LOG_ERROR, "XPatchCrash", "renameat failed");
+    }
 }
 
 [[noreturn]] void forward_default(int sig) {
@@ -756,7 +579,8 @@ void publish_record(const uint8_t *buffer, size_t length, int dir_fd, uint32_t p
 }
 
 void forward_previous(int sig, siginfo_t *info, void *context) {
-    PreviousAction previous = prev_action(sig);
+    int index = signal_index(sig);
+    PreviousAction previous = index >= 0 ? g_previous[index] : PreviousAction{};
     if (!previous.valid) {
         forward_default(sig);
     }
@@ -791,12 +615,64 @@ void forward_previous(int sig, siginfo_t *info, void *context) {
     sigprocmask(SIG_SETMASK, &old_mask, nullptr);
 }
 
+void build_text(uint64_t ts, uint32_t tid, int sig, uint32_t sigcode, uint64_t fault,
+                uint64_t pc, uint64_t sp, uint64_t fp, uint64_t lr) {
+    TextBuilder out{g_text, 0, TEXT_CAPACITY};
+    out.text("XCR1 native\n");
+    out.lineNumber("time", ts);
+    out.lineNumber("pid", static_cast<uint64_t>(getpid()));
+    out.lineNumber("tid", tid);
+    out.text("process=");
+    append_escaped(&out, g_process_name, 64);
+    out.text("\nthread=");
+    append_escaped(&out, g_thread_name, 16);
+    out.text("\n");
+    out.lineNumber("sdk", g_sdk_int);
+    out.lineNumber("signal", static_cast<uint64_t>(sig));
+    out.lineNumber("sigcode", sigcode);
+    out.text("fault=");
+    out.hex(fault);
+    out.text("\npc=");
+    out.hex(pc);
+    out.text("\nsp=");
+    out.hex(sp);
+    out.text("\nfp=");
+    out.hex(fp);
+    out.text("\nlr=");
+    out.hex(lr);
+    out.text("\n---\n");
+    for (size_t i = 0; i < g_frames.len; ++i) {
+        const Frame &frame = g_frames.items[i];
+        out.text("#");
+        out.number(i);
+        out.text(" pc=");
+        out.hex(frame.pc);
+        if (frame.map_index != MAP_INDEX_UNMAPPED && frame.map_index < g_space.map_count) {
+            const MapEntry &map = g_space.maps[frame.map_index];
+            uint64_t offset = map.offset + (frame.pc - map.start);
+            out.text(" ");
+            if (map.has_path) out.text(map.path); else out.text("?");
+            out.text("+");
+            out.hex(offset);
+        }
+        out.text("\n");
+    }
+    size_t prefix_len = out.len;
+    uint32_t sum = static_cast<uint32_t>(
+        crc32(0L, reinterpret_cast<const Bytef *>(g_text), static_cast<uInt>(prefix_len)));
+    out.text("crc32=");
+    out.hex(sum);
+    out.text("\nbytes=");
+    out.number(prefix_len);
+    out.text("\nXCR1-END\n");
+    if (out.len < TEXT_CAPACITY) g_text[out.len] = 0;
+}
+
 void xp_crash_handler(int sig, siginfo_t *info, void *context) {
     if (g_in_handler.exchange(true, std::memory_order_seq_cst)) {
         forward_default(sig);
     }
-    AddressSpace space;
-    capture_address_space(&space);
+    capture_address_space(&g_space);
     uint64_t pc = 0;
     uint64_t sp = 0;
     uint64_t fp = 0;
@@ -804,36 +680,13 @@ void xp_crash_handler(int sig, siginfo_t *info, void *context) {
     read_signal_context(context, &pc, &sp, &fp, &lr);
     uint64_t fault = fault_address(context);
     uint32_t sigcode = info == nullptr ? 0 : static_cast<uint32_t>(info->si_code);
-    Frames frames = capture_frames(pc, sp, fp, lr, &space);
-    size_t map_count = space.map_count;
-    if (map_count > MAX_MAPS) map_count = MAX_MAPS;
-    uint32_t module_count = g_module_count.load(std::memory_order_acquire);
-    if (module_count > MAX_MODULES) module_count = MAX_MODULES;
-    uint32_t crumb_count = g_crumb_count.load(std::memory_order_relaxed);
-    if (crumb_count > MAX_CRUMBS) crumb_count = MAX_CRUMBS;
-    uint32_t flags = compute_flags(space.map_overflow);
-    if (frames.truncated) flags |= FLAG_FRAME_OVERFLOW;
-    size_t frames_len = frames.len;
-    if (frames_len > MAX_FRAMES) frames_len = MAX_FRAMES;
-    uint32_t record_size = static_cast<uint32_t>(
-        HEADER_SIZE + frames_len * FRAME_SIZE + map_count * MAP_SIZE +
-        module_count * MODULE_SIZE + crumb_count * CRUMB_SIZE + FOOTER_SIZE);
-    uint8_t thread_name[16];
-    get_thread_name(thread_name);
-    fill_header(g_buffer, static_cast<uint32_t>(sig), sigcode, fault, g_process_name, 64,
-                thread_name, 16, g_sdk_int, static_cast<uint16_t>(frames_len),
-                static_cast<uint16_t>(map_count), static_cast<uint16_t>(module_count),
-                static_cast<uint16_t>(crumb_count), record_size, flags);
-    write_frames(g_buffer, frames);
-    write_maps(g_buffer, space, map_count);
-    write_modules(g_buffer, module_count);
-    if (space.readable_overflow) {
-        logcat_line("readable maps overflow");
-    }
-    write_crumbs(g_buffer, crumb_count);
-    write_footer(g_buffer, record_size, frames.truncated);
-    publish_record(g_buffer, record_size, g_dir_fd, static_cast<uint32_t>(getpid()),
-                   thread_id_u32(), now_ms());
+    g_frames = capture_frames(pc, sp, fp, lr, &g_space);
+    get_thread_name(g_thread_name);
+    uint64_t ts = now_ms();
+    uint32_t tid = thread_id_u32();
+    build_text(ts, tid, sig, sigcode, fault, pc, sp, fp, lr);
+    size_t length = std::strlen(g_text);
+    publish_record(length, g_dir_fd, static_cast<uint32_t>(getpid()), tid, ts);
     forward_previous(sig, info, context);
 }
 
@@ -850,7 +703,7 @@ void install_handlers() {
         previous_action.action = previous;
         previous_action.valid = true;
         previous_action.simple = (previous.sa_flags & SA_SIGINFO) == 0;
-        set_prev_action(SIGNAL_LIST[i], previous_action);
+        g_previous[i] = previous_action;
     }
 }
 
@@ -891,24 +744,9 @@ extern "C" int xp_crash_init(const char *dir, uint32_t sdk_int, const char *proc
         while (len < 64 && process[len] != 0) ++len;
         std::memcpy(g_process_name, process, len);
     }
-    for (size_t i = 0; i < MAX_CRUMBS; ++i) {
-        g_crumb_serial[i].store(0xFFFFFFFFu, std::memory_order_relaxed);
-    }
     (void) crc32(0L, Z_NULL, 0);
     install_handlers();
     init_alt_stack();
     g_initialized.store(true, std::memory_order_seq_cst);
     return 0;
-}
-
-extern "C" int xp_crash_crumb(uint8_t kind, uint16_t code, uint64_t payload) {
-    if (!g_initialized.load(std::memory_order_seq_cst)) return -1;
-    return record_crumb(kind, code, payload);
-}
-
-extern "C" int xp_crash_register_module(uint64_t start, uint64_t end, uint8_t kind,
-                                         const char *package, uint64_t version_code,
-                                         uint64_t fingerprint) {
-    if (package == nullptr) return -1;
-    return register_module(start, end, kind, package, version_code, fingerprint);
 }

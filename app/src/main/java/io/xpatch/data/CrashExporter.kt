@@ -16,7 +16,7 @@ object CrashExporter {
     private const val EXPORT_DIR = "crash-export"
     private const val MANIFEST = "manifest.json"
     private const val FORMAT = "xpatch-crash-export"
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     fun exportDir(context: Context): File = File(context.cacheDir, EXPORT_DIR)
 
@@ -74,38 +74,10 @@ object CrashExporter {
         obj.put("timeMillis", CrashCatalog.timeOf(report))
         obj.put("source", if (CrashCatalog.isOwn(report.path)) "manager" else "host")
         CrashCatalog.hostPackageOf(report.path)?.let { obj.put("package", it) }
-        when (report) {
-            is CrashReport.Parsed -> {
-                obj.put("kind", "xpcr")
-                obj.put("corrupt", false)
-                obj.put("truncated", report.truncated)
-                obj.put("signal", report.header.signal)
-                obj.put("signalName", CrashCatalog.signalName(report.header.signal))
-                obj.put("faultAddress", CrashCatalog.hex(report.header.faultAddr))
-                obj.put("pid", report.header.pid)
-                obj.put("tid", report.header.tid)
-                obj.put("thread", report.header.threadName)
-                obj.put("process", report.header.process)
-                obj.put("abi", CrashCatalog.abiName(report.header.abi))
-                obj.put("frameCount", report.frames.size)
-                obj.put("crumbCount", report.crumbs.size)
-                obj.put("recordSize", report.recordSize)
-            }
-
-            is CrashReport.OwnText -> {
-                obj.put("kind", "text")
-                obj.put("corrupt", false)
-            }
-
-            is CrashReport.Unreadable -> {
-                obj.put("kind", "xpcr")
-                obj.put("corrupt", true)
-                obj.put("reason", report.reason)
-            }
-        }
-        if (!readable) {
-            obj.put("corrupt", true)
-            obj.put("reason", "读取失败")
+        obj.put("kind", report.kind)
+        obj.put("corrupt", !readable || !report.readable)
+        if (!report.readable) {
+            obj.put("reason", report.error)
         }
         return obj
     }

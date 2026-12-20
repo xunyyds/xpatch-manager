@@ -29,7 +29,7 @@ target_include_directories(xdl_static PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_
 target_compile_features(xdl_static PUBLIC c_std_17)
 target_compile_options(xdl_static PRIVATE -Os -ffunction-sections -fdata-sections)
 
-add_library(xpCore SHARED src/glue.cpp src/plt_redirect.cpp src/crash_core.cpp)
+add_library(xpCore SHARED src/glue.cpp src/plt_redirect.cpp src/crash_capture.cpp)
 target_compile_features(xpCore PRIVATE cxx_std_23)
 
 target_compile_options(xpCore PRIVATE
@@ -53,19 +53,10 @@ target_link_options(xpCore PRIVATE
   "-Wl,--undefined=Java_io_xpatch_core_NativeCalls_enable_1io_1redirect"
   "-Wl,--undefined=Java_io_xpatch_core_NativeCalls_enable_1io_1redirect_1plt"
   "-Wl,--undefined=Java_io_xpatch_core_NativeCalls_crash_1init"
-  "-Wl,--undefined=Java_io_xpatch_core_NativeCalls_crash_1crumb"
-  "-Wl,--undefined=Java_io_xpatch_core_NativeCalls_crash_1registerModule"
   -Wl,--exclude-libs,ALL
   -Wl,--gc-sections
   -Wl,-s
   -Wl,-z,max-page-size=16384
   -Wl,-z,common-page-size=16384)
-
-option(CRASH_TEST_ENTRY "Enable crash probe native entry" OFF)
-if(CRASH_TEST_ENTRY)
-  target_compile_definitions(xpCore PRIVATE CRASH_TEST_ENTRY=1)
-  target_link_options(xpCore PRIVATE
-    "-Wl,--undefined=Java_io_xpatch_core_NativeCalls_crash_1test")
-endif()
 
 set_target_properties(xpCore PROPERTIES OUTPUT_NAME hook_core)

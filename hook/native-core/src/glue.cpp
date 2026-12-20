@@ -25,10 +25,6 @@
 #include <csignal>
 
 extern "C" int xp_crash_init(const char *dir, uint32_t sdk_int, const char *process);
-extern "C" int xp_crash_crumb(uint8_t kind, uint16_t code, uint64_t payload);
-extern "C" int xp_crash_register_module(uint64_t start, uint64_t end, uint8_t kind,
-                                       const char *package, uint64_t version_code,
-                                       uint64_t fingerprint);
 
 #include "lsplant.hpp"
 #include "dobby.h"
@@ -854,49 +850,6 @@ Java_io_xpatch_core_NativeCalls_crash_1init(JNIEnv *env, jclass, jstring dir, ji
     return rc;
 }
 
-extern "C" __attribute__((used, visibility("default"))) JNIEXPORT jint JNICALL
-Java_io_xpatch_core_NativeCalls_crash_1crumb(JNIEnv *, jclass, jint kind, jint code, jlong payload) {
-    return xp_crash_crumb(static_cast<uint8_t>(kind), static_cast<uint16_t>(code),
-                          static_cast<uint64_t>(payload));
-}
-
-extern "C" __attribute__((used, visibility("default"))) JNIEXPORT jint JNICALL
-Java_io_xpatch_core_NativeCalls_crash_1registerModule(JNIEnv *env, jclass, jlong start, jlong end,
-                                                      jint kind, jstring package, jlong version_code,
-                                                      jlong fingerprint) {
-    if (package == nullptr) return -1;
-    const char *pkg = env->GetStringUTFChars(package, nullptr);
-    jint rc = xp_crash_register_module(static_cast<uint64_t>(start), static_cast<uint64_t>(end),
-                                       static_cast<uint8_t>(kind), pkg,
-                                       static_cast<uint64_t>(version_code),
-                                       static_cast<uint64_t>(fingerprint));
-    env->ReleaseStringUTFChars(package, pkg);
-    return rc;
-}
-
-#ifdef CRASH_TEST_ENTRY
-extern "C" __attribute__((used, visibility("default"))) JNIEXPORT void JNICALL
-Java_io_xpatch_core_NativeCalls_crash_1test(JNIEnv *, jclass, jint mode) {
-    switch (mode) {
-        case 1:
-            raise(SIGSEGV);
-            break;
-        case 2:
-            raise(SIGABRT);
-            break;
-        case 3:
-            raise(SIGILL);
-            break;
-        case 4:
-            raise(SIGFPE);
-            break;
-        default:
-            raise(SIGBUS);
-            break;
-    }
-}
-#endif
-
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *) {
     JNIEnv *env = nullptr;
     if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK) {
@@ -919,24 +872,10 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *) {
              (void *) Java_io_xpatch_core_NativeCalls_enable_1io_1redirect_1plt},
             {(char *) "crash_init", (char *) "(Ljava/lang/String;ILjava/lang/String;)I",
              (void *) Java_io_xpatch_core_NativeCalls_crash_1init},
-            {(char *) "crash_crumb", (char *) "(IIJ)I",
-             (void *) Java_io_xpatch_core_NativeCalls_crash_1crumb},
-            {(char *) "crash_registerModule", (char *) "(JJILjava/lang/String;JJ)I",
-             (void *) Java_io_xpatch_core_NativeCalls_crash_1registerModule},
             {(char *) "setCookieTrusted", (char *) "(Ljava/lang/Object;)V",
              (void *) Java_io_xpatch_core_NativeCalls_setCookieTrusted},
-#ifdef CRASH_TEST_ENTRY
-            {(char *) "crash_test", (char *) "(I)V",
-             (void *) Java_io_xpatch_core_NativeCalls_crash_1test},
-#endif
         };
-        env->RegisterNatives(nativeCalls, methods,
-#ifdef CRASH_TEST_ENTRY
-                             7
-#else
-                             6
-#endif
-        );
+        env->RegisterNatives(nativeCalls, methods, sizeof(methods) / sizeof(methods[0]));
         logv("NativeCalls registered");
     } else {
         logv("NativeCalls class not found for RegisterNatives");

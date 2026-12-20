@@ -16,8 +16,6 @@ import io.xpatch.data.ManagerServices
 import io.xpatch.data.ModuleGuardStore
 import io.xpatch.data.ScopeFileWriter
 import io.xpatch.data.ScopeStore
-import io.xpatch.data.XpcrParser
-import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
@@ -71,7 +69,7 @@ class ModuleCrashReceiver : BroadcastReceiver() {
         )
         val removed = runCatching { ScopeStore(appContext).setInScope(module, appPackage, false) }
             .isSuccess
-        if (record.endsWith(XPCR_SUFFIX) && CrashStore.markAutoRemoved(appContext, record)) {
+        if (record.endsWith(XCR_SUFFIX) && CrashStore.markAutoRemoved(appContext, record)) {
             Log.w(TAG, "崩溃记录 $record 已标记为自动移出作用域")
         }
 
@@ -135,32 +133,25 @@ class ModuleCrashReceiver : BroadcastReceiver() {
                 )
             }
             val report = findCrashReport(context, record) ?: return
-            val header = report.header
+            val signal = report.fields.firstOrNull { it.label == "信号" }?.value?.toLongOrNull() ?: 0L
             ModuleGuardStore.updateCrashSummary(
                 context = context,
                 appPackage = appPackage,
                 modulePackage = modulePackage,
-                crashSignal = CrashCatalog.signalName(header.signal),
-                crashFaultAddr = CrashCatalog.hex(header.faultAddr),
-                crashTopFrame = report.resolvedFrames.firstOrNull()?.let { CrashCatalog.frameText(it) }.orEmpty(),
+                crashSignal = if (signal > 0L) CrashCatalog.signalName(signal) else "",
+                crashFaultAddr = report.fields.firstOrNull { it.label == "故障地址" }?.value.orEmpty(),
+                crashTopFrame = report.body.lineSequence().firstOrNull { it.startsWith("#0 ") }
+                    ?.removePrefix("#0 ").orEmpty(),
             )
         } catch (t: Throwable) {
             Log.e(TAG, "回填崩溃摘要失败", t)
         }
     }
 
-    private fun findCrashReport(context: Context, record: String): CrashReport.Parsed? {
+    private fun findCrashReport(context: Context, record: String): CrashReport? {
         val file = CrashStore.crashFiles(context).firstOrNull { it.name == record } ?: return null
-        return parseCrashFile(file)
-    }
-
-    private fun parseCrashFile(file: File): CrashReport.Parsed? {
-        if (!file.isFile) return null
-        val length = runCatching { file.length() }.getOrDefault(-1L)
-        if (length !in 0L..XpcrParser.MAX_RECORD.toLong()) return null
-        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
-        if (bytes.size > XpcrParser.MAX_RECORD) return null
-        return XpcrParser.parse(bytes, file.path) as? CrashReport.Parsed
+        val report = CrashCatalog.read(file)
+        return report.takeIf { it.readable }
     }
 
     private fun allowOnce(module: String, appPackage: String): Boolean {
@@ -192,7 +183,7 @@ class ModuleCrashReceiver : BroadcastReceiver() {
         const val EXTRA_SIGNAL = "signal"
         const val EXTRA_TOP_MODULE = "top_module"
 
-        private const val XPCR_SUFFIX = ".xpcr"
+        private const val XCR_SUFFIX = ".xcr"
 
         private const val TAG = "XPatch-Crash"
 

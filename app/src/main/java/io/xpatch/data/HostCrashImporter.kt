@@ -219,16 +219,16 @@ class HostCrashImporter(
         val file = File(path)
         if (file.isFile) {
             val length = runCatching { file.length() }.getOrDefault(-1L)
-            if (length in 0L..XpcrParser.MAX_RECORD.toLong()) {
+            if (length in 0L..MAX_RECORD.toLong()) {
                 val bytes = runCatching { file.readBytes() }.getOrNull()
-                if (bytes != null && bytes.size <= XpcrParser.MAX_RECORD) return bytes
+                if (bytes != null && bytes.size <= MAX_RECORD) return bytes
             }
         }
         val reader = pfdReader ?: return null
         val descriptor = runCatching { reader(path) }.getOrNull() ?: return null
         return try {
             FileInputStream(descriptor.fileDescriptor).use { stream ->
-                val buffer = ByteArray(XpcrParser.MAX_RECORD)
+                val buffer = ByteArray(MAX_RECORD)
                 var total = 0
                 while (total < buffer.size) {
                     val read = stream.read(buffer, total, buffer.size - total)
@@ -265,7 +265,8 @@ class HostCrashImporter(
     )
 
     companion object {
-        private const val CRASH_SUFFIX = ".xpcr"
+        private const val CRASH_SUFFIX = ".xcr"
+        private const val MAX_RECORD = 256 * 1024
         private const val USER_TOKEN = "<user>"
         private const val EXTERNAL_ROOT = "/storage/emulated/$USER_TOKEN/Android/data"
         private const val EXTERNAL_DIR = ".crash"

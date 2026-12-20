@@ -44,17 +44,6 @@ object CrashStore {
         }
     }
 
-    fun writeExitRecord(context: Context, name: String, body: String): Boolean = synchronized(LOCK) {
-        runCatching {
-            val dir = ownDir(context).apply { mkdirs() }
-            val file = File(dir, name)
-            if (file.isFile) return@synchronized true
-            file.writeText(body, Charsets.UTF_8)
-            trimOwn(dir)
-            true
-        }.getOrDefault(false)
-    }
-
     fun lastCrashFile(context: Context): File? = synchronized(LOCK) {
         ownDir(context).listFiles { file -> file.isFile }?.sortedBy { it.name }?.firstOrNull()
     }
@@ -73,7 +62,8 @@ object CrashStore {
         val out = ArrayList<File>()
         listFilesRecursive(ownDir(context), out)
         listFilesRecursive(File(crashDir(context), HOST_DIR), out)
-        out.sortedBy { it.name }
+        out.filter { it.name.endsWith(".xcr") || it.name.endsWith(".txt") }
+            .sortedBy { it.name }
     }
 
     fun restore(context: Context, entries: Map<String, ByteArray>): Int = synchronized(LOCK) {

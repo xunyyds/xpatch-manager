@@ -3,6 +3,7 @@ package io.xpatch.core;
 import android.content.pm.ApplicationInfo;
 import android.os.Process;
 import android.util.Log;
+import io.xpatch.core.crash.CrashCapture;
 import io.xpatch.hook.AppEnv;
 import io.xpatch.utils.AppUtils;
 
@@ -25,6 +26,7 @@ public class CoreEntry {
             Log.d("XPatch", "跳过 isolated 进程：进程=" + AppEnv.processName
                     + "，uid=" + Process.myUid());
         } else {
+            CrashCapture.install(applicationInfo);
             XpInit.startInit();
         }
     }

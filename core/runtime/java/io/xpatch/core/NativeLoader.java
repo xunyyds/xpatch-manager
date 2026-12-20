@@ -2,7 +2,6 @@ package io.xpatch.core;
 
 import android.content.Context;
 import android.os.Build;
-import android.os.Environment;
 import android.os.Process;
 import android.util.Log;
 import io.xpatch.hook.AppEnv;
@@ -111,74 +110,10 @@ public final class NativeLoader {
         loadedPath = target.getAbsolutePath();
         loadedAsset = asset;
         lastError = null;
-        initCrashCapture(context);
         deleteQuietly(target, true);
         XpHook.log0(TAG, "hook_core.so 已加载（资产 " + asset + "，ABI " + abi
                 + "，临时文件已删除）：" + loadedPath);
         return true;
-    }
-
-    private static void initCrashCapture(Context context) {
-        try {
-            Context ctx = context != null ? context : AppEnv.appContext;
-            String process = AppEnv.processName;
-            if (process == null || process.length() == 0) {
-                process = "";
-            }
-            File[] candidates = new File[] { externalCrashDir(ctx), privateCrashDir(ctx) };
-            for (int i = 0; i < candidates.length; i++) {
-                File dir = candidates[i];
-                if (dir == null) {
-                    continue;
-                }
-                if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
-                    XpHook.log0(TAG, "崩溃捕获目录不可写，换下一个候选：" + dir);
-                    continue;
-                }
-                int rc = NativeCalls.crash_init(dir.getAbsolutePath(), Build.VERSION.SDK_INT, process);
-                if (rc == 0) {
-                    return;
-                }
-                XpHook.log0(TAG, "崩溃捕获初始化失败 rc=" + rc + "，换下一个候选：" + dir);
-            }
-            XpHook.log0(TAG, "崩溃捕获未启用：没有可用的落盘目录");
-        } catch (Throwable th) {
-            XpHook.log0(TAG, "崩溃捕获初始化异常：" + th);
-        }
-    }
-
-    private static File externalCrashDir(Context context) {
-        String pkg = AppEnv.packageName;
-        if (pkg == null || pkg.length() == 0) {
-            try {
-                pkg = context != null ? context.getPackageName() : null;
-            } catch (Throwable ignored) {
-            }
-        }
-        if (pkg == null || pkg.length() == 0) {
-            return null;
-        }
-        try {
-            File external = Environment.getExternalStorageDirectory();
-            if (external == null) {
-                return null;
-            }
-            return new File(external, "Android/data/" + pkg + "/.crash");
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static File privateCrashDir(Context context) {
-        Context ctx = context != null ? context : AppEnv.appContext;
-        if (ctx == null) {
-            return null;
-        }
-        try {
-            return new File(ctx.getFilesDir(), "xpatch-crash");
-        } catch (Throwable ignored) {
-            return null;
-        }
     }
 
     private static File resolveLibDir(Context context) {

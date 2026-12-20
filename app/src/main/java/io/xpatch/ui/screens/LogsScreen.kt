@@ -1396,10 +1396,7 @@ private fun CrashCard(report: CrashReport, query: String) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val showMessage = rememberShowMessage()
-    val source = remember(report.path) {
-        if (CrashCatalog.isOwn(report.path)) "管理器"
-        else CrashCatalog.hostPackageOf(report.path) ?: "宿主"
-    }
+    val source = remember(report.path) { CrashCatalog.hostPackageOf(report.path) ?: "管理器" }
     val time = remember(report.path) { CrashCatalog.timeText(CrashCatalog.timeOf(report)) }
     val highlight = MiuixTheme.colorScheme.primary
     val copyReport = remember(report) { formatCrashForCopy(report, source, time) }
@@ -1420,7 +1417,7 @@ private fun CrashCard(report: CrashReport, query: String) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             XpTag(
-                text = source,
+                text = CrashCatalog.kindName(report.kind),
                 color = MiuixTheme.colorScheme.onPrimaryContainer,
                 container = MiuixTheme.colorScheme.primaryContainer,
             )
@@ -1438,15 +1435,43 @@ private fun CrashCard(report: CrashReport, query: String) {
                 showMessage("已复制崩溃报告")
             }
         }
-        when (report) {
-            is CrashReport.Parsed -> CrashParsedBody(report, expanded, query, highlight)
-            is CrashReport.Unreadable -> Text(
-                text = highlightMatches("无法解析 · " + report.reason, query, highlight),
+        Text(
+            text = highlightMatches(report.title, query, highlight),
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = FontWeight.SemiBold,
+            color = if (report.readable) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.error,
+        )
+        if (report.autoRemoved) {
+            XpTag(
+                text = "已自动移出作用域",
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                container = MiuixTheme.colorScheme.surfaceContainerHigh,
+            )
+        }
+        if (!report.readable) {
+            Text(
+                text = highlightMatches("无法解析 · " + report.error, query, highlight),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.error,
             )
-
-            is CrashReport.OwnText -> CrashTextBody(report, expanded, query, highlight)
+        }
+        if (expanded) {
+            Spacer(Modifier.height(Space.s))
+            report.fields.forEach { field -> DetailLine(field.label, field.value) }
+            DetailLine("文件", report.path)
+            if (report.body.isNotBlank()) {
+                Spacer(Modifier.height(Space.s))
+                Text(
+                    text = report.body.trim(),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(xpShape(Radius.control))
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                        .padding(Space.s),
+                )
+            }
         }
     }
 }
@@ -1458,175 +1483,10 @@ private fun formatCrashForCopy(
 ): String = buildString {
     append("[").append(source).append("] ").append(time).append("\n")
     append("Path: ").append(report.path).append("\n")
-    when (report) {
-        is CrashReport.Parsed -> {
-            val h = report.header
-            append("Signal: ").append(CrashCatalog.signalName(h.signal))
-            if (h.sigCode != 0L) append(" (code ").append(h.sigCode).append(")")
-            append("\nFaultAddr: ").append(CrashCatalog.hex(h.faultAddr))
-            append("\nProcess: ").append(h.process)
-            append("\nThread: ").append(h.threadName).append(" pid=").append(h.pid).append(" tid=").append(h.tid)
-            append("\nABI: ").append(CrashCatalog.abiName(h.abi)).append(" SDK=").append(h.sdkInt)
-            if (report.modules.isNotEmpty()) {
-                append("\nModules: ").append(report.modules.joinToString(", ") { it.packageName })
-            }
-            if (report.resolvedFrames.isNotEmpty()) {
-                append("\nFrames:\n")
-                report.resolvedFrames.forEachIndexed { idx, frame ->
-                    append("  #").append(idx).append(" ").append(CrashCatalog.frameText(frame)).append("\n")
-                }
-            }
-            if (report.crumbs.isNotEmpty()) {
-                append("Breadcrumbs:\n")
-                report.crumbs.forEach { crumb ->
-                    append("  ").append(CrashCatalog.crumbText(crumb, h.timeMillis)).append("\n")
-                }
-            }
-        }
-
-        is CrashReport.Unreadable -> append("Unreadable: ").append(report.reason)
-        is CrashReport.OwnText -> append(report.text)
-    }
+    append(report.title).append("\n")
+    report.fields.forEach { append(it.label).append(": ").append(it.value).append("\n") }
+    if (report.body.isNotBlank()) append(report.body)
 }
-
-@Composable
-private fun CrashParsedBody(
-    report: CrashReport.Parsed,
-    expanded: Boolean,
-    query: String,
-    highlight: Color,
-) {
-    val header = report.header
-    val signal = CrashCatalog.signalName(header.signal)
-    Text(
-        text = highlightMatches(signal + " · " + header.process, query, highlight),
-        style = MiuixTheme.textStyles.body2,
-        fontWeight = FontWeight.SemiBold,
-        color = MiuixTheme.colorScheme.error,
-    )
-    Text(
-        text = "故障地址 " + CrashCatalog.hex(header.faultAddr) + " · " + countText(report.frames.size) + " 帧",
-        style = MiuixTheme.textStyles.footnote2.tabularNumbers(),
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    )
-    if (report.modules.isNotEmpty()) {
-        Text(
-            text = "涉事模块：" + report.modules.joinToString("、") { it.packageName },
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-    }
-    if (report.autoRemoved) {
-        Spacer(Modifier.height(Space.xs))
-        XpTag(
-            text = "已自动移出作用域",
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            container = MiuixTheme.colorScheme.surfaceContainerHigh,
-        )
-    }
-    if (!expanded && report.resolvedFrames.isNotEmpty()) {
-        Spacer(Modifier.height(Space.xs))
-        Text(
-            text = "#0  " + CrashCatalog.frameText(report.resolvedFrames.first()),
-            style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
-            color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(xpShape(Radius.tag))
-                .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = Space.s, vertical = Space.xs),
-        )
-    }
-    if (expanded) {
-        Spacer(Modifier.height(Space.s))
-        DetailLine("信号", signal + if (header.sigCode != 0L) " · code " + header.sigCode else "")
-        DetailLine("故障地址", CrashCatalog.hex(header.faultAddr))
-        DetailLine(
-            "线程",
-            header.threadName.ifBlank { "未命名" } + " · pid " + header.pid + " · tid " + header.tid,
-        )
-        DetailLine(
-            "进程",
-            header.process.ifBlank { "未知" } + " · " + CrashCatalog.abiName(header.abi) +
-                " · SDK " + header.sdkInt,
-        )
-        DetailLine("文件", report.path)
-        if (report.truncated) {
-            Text(
-                "记录不完整（已截断）",
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-        if (report.resolvedFrames.isNotEmpty()) {
-            Spacer(Modifier.height(Space.s))
-            Text(
-                "调用栈",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = Space.xs)
-                    .clip(xpShape(Radius.control))
-                    .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                    .padding(Space.s),
-            ) {
-                report.resolvedFrames.forEachIndexed { index, frame ->
-                    Text(
-                        text = "#$index  " + CrashCatalog.frameText(frame),
-                        style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
-        if (report.crumbs.isNotEmpty()) {
-            Spacer(Modifier.height(Space.s))
-            Text(
-                "面包屑",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            report.crumbs.forEach { crumb ->
-                Text(
-                    text = CrashCatalog.crumbText(crumb, header.timeMillis),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CrashTextBody(
-    report: CrashReport.OwnText,
-    expanded: Boolean,
-    query: String,
-    highlight: Color,
-) {
-    val text = report.text.trim()
-    val summary = text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
-    Text(
-        text = highlightMatches(if (expanded) text else summary, query, highlight),
-        style = MiuixTheme.textStyles.footnote1.copy(
-            lineHeight = MiuixTheme.textStyles.footnote1.fontSize * 1.55f,
-        ),
-        maxLines = if (expanded) Int.MAX_VALUE else 3,
-        overflow = TextOverflow.Ellipsis,
-    )
-    if (!expanded && text.length > summary.length) {
-        Text(
-            "展开全文",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = Space.xxs),
-        )
-    }
-}
-
 @Composable
 private fun DetailLine(label: String, value: String) {
     Row(Modifier.padding(vertical = Space.xxs)) {

@@ -449,19 +449,11 @@ internal fun crashMatches(report: CrashReport, needle: String): Boolean {
     if (needle.isEmpty()) return true
     if (report.path.contains(needle, true)) return true
     CrashCatalog.hostPackageOf(report.path)?.let { if (it.contains(needle, true)) return true }
-    return when (report) {
-        is CrashReport.Parsed -> {
-            val header = report.header
-            header.process.contains(needle, true) ||
-                header.threadName.contains(needle, true) ||
-                CrashCatalog.signalName(header.signal).contains(needle, true) ||
-                report.modules.any { it.packageName.contains(needle, true) } ||
-                report.resolvedFrames.any { it.packageName.contains(needle, true) }
-        }
-
-        is CrashReport.Unreadable -> report.reason.contains(needle, true)
-        is CrashReport.OwnText -> report.text.contains(needle, true)
-    }
+    if (report.title.contains(needle, true)) return true
+    if (report.kind.contains(needle, true)) return true
+    if (report.error.contains(needle, true)) return true
+    if (report.body.contains(needle, true)) return true
+    return report.fields.any { it.label.contains(needle, true) || it.value.contains(needle, true) }
 }
 
 internal fun filterGroupEntries(
