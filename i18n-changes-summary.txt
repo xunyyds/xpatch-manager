@@ -1,0 +1,64 @@
+XPatch Manager - i18n Changes Summary
+=======================================
+
+This summary documents two commits pushed to https://github.com/GAK747/xpatch-manager on branch `main`.
+
+Commit 1: b1eb9be - Externalize UI strings + English & Greek translations
+Commit 2: b2e7750 - Add language selector (Chinese / English / Greek)
+
+------------------------------------------------------------------------
+1. New translation resource files
+------------------------------------------------------------------------
+- app/src/main/res/values/strings.xml        - Chinese (base; preserves original copy)
+- app/src/main/res/values-en/strings.xml     - English
+- app/src/main/res/values-el/strings.xml     - Greek
+
+All three files contain an identical set of 220 string keys (validated: valid XML,
+no duplicate keys). Externalized strings cover dialogs, patch progress, bottom sheets,
+common controls, home screen, shell settings, permissions, backup categories, pull-to-refresh,
+user picker, About screen, Acknowledgements metadata, APK file browser, and Config screen.
+
+------------------------------------------------------------------------
+2. Hardcoded strings externalized (no logic changes)
+------------------------------------------------------------------------
+Files modified to use stringResource()/context.getString() instead of inline Chinese literals:
+- ui/screens/HomeScreen.kt
+- ui/screens/AboutScreen.kt
+- ui/screens/ApkFileBrowserScreen.kt
+- ui/screens/ConfigScreen.kt
+- ui/screens/AcknowledgementsData.kt
+- ui/components/BottomSheet.kt
+- ui/components/Common.kt
+- ui/components/ControlKit.kt
+- ui/components/DialogKit.kt
+- ui/components/Markdown.kt
+- ui/components/PatchProgress.kt
+- ui/components/PullRefresh.kt
+- ui/components/RestartHint.kt
+- ui/components/UserPicker.kt
+
+Dynamic strings use positional format args (%1$s, %2$02d, %d%%) so translations stay correct.
+
+------------------------------------------------------------------------
+3. Language selector (Settings screen, very top)
+------------------------------------------------------------------------
+- A "Language" SettingSelectRow is placed at the top of SettingsScreen (above all other
+  setting groups), offering three choices: 简体中文 / English / Greek.
+- data/SettingsStore.kt:
+    * ManagerSettings gained `languageCode: String` (default "zh").
+    * Added `KEY_LANGUAGE` / `DEFAULT_LANGUAGE` constants and `setLanguage(code)` persistence.
+- ui/screens/SettingsCenter.kt: added `setLanguage(code)`.
+- ui/screens/MainScaffold.kt: wires `onLanguageChange` -> setLanguage + Activity.recreate().
+- ui/MainActivity.kt: `attachBaseContext` reads the saved language code and wraps the base
+  context so resources resolve under the chosen locale.
+- ui/util/LocaleContextWrapper.kt (new): ContextWrapper that overrides Resources locale
+  (zh / el / en) before Activity creation; recreated on language change.
+
+------------------------------------------------------------------------
+Verification
+------------------------------------------------------------------------
+- All three strings.xml files parse as valid XML.
+- All three files have exactly 220 keys, no duplicates, and complete coverage of every
+  language-related key across locales.
+- Working tree is clean (only pre-existing untracked `.nomedia` remains).
+- Branch `main` is up to date with `origin/main`; both commits pushed to GitHub.
