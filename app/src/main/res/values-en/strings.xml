@@ -250,4 +250,11 @@
     <string name="config_expand">Expand</string>
     <string name="config_collapse">Collapse</string>
     <string name="config_package">Package</string>
+
+    <!-- Language settings -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_dialog_title">Select Language</string>
+    <string name="language_chinese">Simplified Chinese</string>
+    <string name="language_english">English</string>
+    <string name="language_greek">Greek</string>
 </resources>

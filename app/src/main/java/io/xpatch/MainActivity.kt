@@ -1,8 +1,10 @@
 package io.xpatch
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,10 +25,18 @@ import io.xpatch.ui.components.DialogAction
 import io.xpatch.ui.components.XPatchDialog
 import io.xpatch.ui.screens.MainScaffold
 import io.xpatch.ui.theme.XPatchTheme
+import io.xpatch.ui.util.LocaleContextWrapper
 import io.xpatch.ui.util.showMessage
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        val language = newBase.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .getString(SettingsStore.KEY_LANGUAGE, SettingsStore.DEFAULT_LANGUAGE)
+            ?: SettingsStore.DEFAULT_LANGUAGE
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase, language))
+    }
 
     private var storageGranted by mutableStateOf(true)
     private var onboardingDone by mutableStateOf(false)

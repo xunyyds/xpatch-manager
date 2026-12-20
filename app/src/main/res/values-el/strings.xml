@@ -250,4 +250,11 @@
     <string name="config_expand">Επέκταση</string>
     <string name="config_collapse">Σύμπτυξη</string>
     <string name="config_package">Συσκευασία</string>
+
+    <!-- Language settings -->
+    <string name="settings_language">Γλώσσα</string>
+    <string name="settings_language_dialog_title">Επιλογή γλώσσας</string>
+    <string name="language_chinese">Κινεζικά (Απλοποιημένα)</string>
+    <string name="language_english">Αγγλικά</string>
+    <string name="language_greek">Ελληνικά</string>
 </resources>

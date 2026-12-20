@@ -147,6 +147,11 @@ internal class SettingsCenter(
         update { it.copy(filePickerMode = mode) }
     }
 
+    fun setLanguage(code: String) {
+        store.setLanguage(code)
+        update { it.copy(languageCode = code) }
+    }
+
     fun clearExportTree() {
         store.clearExportTree()
         update { it.copy(exportTreeUri = "", exportTreeLabel = "") }

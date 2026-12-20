@@ -88,6 +88,8 @@ import io.xpatch.ui.theme.xpShape
 import io.xpatch.ui.util.rememberListBottomPadding
 import io.xpatch.ui.util.rememberPageScrollState
 import io.xpatch.ui.util.rememberShowMessage
+import androidx.compose.ui.res.stringResource
+import io.xpatch.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -143,6 +145,7 @@ internal fun SettingsScreen(
     users: List<XpUser> = emptyList(),
     onInstallUsersChange: (Set<Int>) -> Unit = {},
     onOpenUsers: () -> Unit = {},
+    onLanguageChange: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var showLimitDialog by remember { mutableStateOf(false) }
@@ -155,6 +158,11 @@ internal fun SettingsScreen(
     val effectiveMonet = settings.monet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val defaultInstallUsers = settings.installUsers.ifEmpty { setOf(UserDirectory.currentUserId()) }
     val installers = remember(context) { InstallHelper.listInstallers(context) }
+    val languageSelectedIndex = when (settings.languageCode) {
+        "en" -> 1
+        "el" -> 2
+        else -> 0
+    }
 
     if (showThemeColorDialog) {
         ThemeColorDialog(
@@ -202,6 +210,25 @@ internal fun SettingsScreen(
             bottom = rememberListBottomPadding(true),
         ),
     ) {
+        item {
+            SettingSelectRow(
+                title = stringResource(R.string.settings_language),
+                options = listOf(
+                    stringResource(R.string.language_chinese),
+                    stringResource(R.string.language_english),
+                    stringResource(R.string.language_greek),
+                ),
+                selectedIndex = languageSelectedIndex,
+                onSelect = { index ->
+                    val code = when (index) {
+                        1 -> "en"
+                        2 -> "el"
+                        else -> "zh"
+                    }
+                    onLanguageChange(code)
+                },
+            )
+        }
         if (appearancePage) {
             item {
                 SettingGroup("主题与配色") {

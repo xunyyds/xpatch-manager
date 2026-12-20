@@ -1486,6 +1486,10 @@ fun MainScaffold(
             onLiquidGlassLevelChange = {
                 settingsCenter.setLiquidGlassLevel(it)
             },
+            onLanguageChange = {
+                settingsCenter.setLanguage(it)
+                (LocalContext.current as? Activity)?.recreate()
+            },
 
             onPickExportDir = { exportDirLauncher.launch(null) },
             onClearExportDir = {

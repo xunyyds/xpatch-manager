@@ -90,6 +90,7 @@ data class ManagerSettings(
     val installUsers: Set<Int> = emptySet(),
     val filePickerMode: String = SettingsStore.PICKER_MODE_SYSTEM,
     val installerPackage: String = "",
+    val languageCode: String = DEFAULT_LANGUAGE,
 )
 
 class SettingsStore(context: Context) {
@@ -145,6 +146,8 @@ class SettingsStore(context: Context) {
         installerPackage = normalizedInstallerPackage(
             prefs.getString(KEY_INSTALLER_PACKAGE, "").orEmpty(),
         ),
+        languageCode = prefs.getString(KEY_LANGUAGE, DEFAULT_LANGUAGE).orEmpty()
+            .takeIf { it.isNotEmpty() } ?: DEFAULT_LANGUAGE,
     )
 
     private fun normalizedInstallerPackage(raw: String): String {
@@ -255,6 +258,10 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_INSTALLER_PACKAGE, normalized).apply()
     }
 
+    fun setLanguage(code: String) {
+        prefs.edit().putString(KEY_LANGUAGE, code).apply()
+    }
+
     fun pickerSort(): String = normalizedPickerSort(prefs.getString(KEY_PICKER_SORT, "").orEmpty())
 
     fun setPickerSort(id: String) =
@@ -348,6 +355,7 @@ class SettingsStore(context: Context) {
         private const val KEY_DIAG_LOG_UNWRITABLE = "diag_log_unwritable"
         private const val KEY_FORCE_OVERWRITE = "force_overwrite"
         private const val KEY_SIG_MODE = "sig_mode"
+        const val KEY_LANGUAGE = "language"
 
         private const val KEY_INJECT_OBFUSCATE = "inject_obfuscate"
         private const val KEY_INJECT_KEEP_CRASH_PERMISSION = "inject_keep_crash_permission"
@@ -359,6 +367,7 @@ class SettingsStore(context: Context) {
         private const val KEY_PICKER_SORT = "picker_sort_id"
         private const val KEY_PICKER_SORT_REVERSED = "picker_sort_reversed"
         const val LOG_LEVEL_DEFAULT = PatchLog.LEVEL_NORMAL
+        const val DEFAULT_LANGUAGE = "zh"
         const val BOTTOM_BAR_STANDARD = 0
         const val BOTTOM_BAR_LIQUID = 1
         const val LIQUID_GLASS_STANDARD = 0
