@@ -101,12 +101,16 @@ internal class RepoCenter(
         val id = DownloadCenter.startModule(services.context, services.repoStore, module, version)
         _state.update { it.copy(downloadTaskIds = it.downloadTaskIds + (key to id), error = null) }
         viewModelScope.launch {
-            val task = DownloadCenter.tasks.first { tasks ->
+            DownloadCenter.tasks.first { tasks ->
                 val task = tasks[id]
                 task == null || task.done || task.failed != null
-            }[id]
-            if (task?.done != true) {
-                _state.update { it.copy(downloadTaskIds = it.downloadTaskIds - key) }
+            }
+            _state.update { current ->
+                if (current.downloadTaskIds[key] != id) {
+                    current
+                } else {
+                    current.copy(downloadTaskIds = current.downloadTaskIds - key)
+                }
             }
         }
         return true

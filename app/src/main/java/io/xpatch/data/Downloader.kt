@@ -23,14 +23,22 @@ object Downloader {
         onProgress: (Progress) -> Unit = {},
     ): Boolean {
         val ordered = if (urls.size > 1) orderBySpeed(urls, userAgent) else urls
-        for (url in ordered) {
-            control.checkpoint()
-            target.delete()
-            val ok = runCatching { downloadFrom(url, target, control, userAgent, onProgress) }.getOrDefault(false)
-            if (ok) return true
-            if (control.cancelled) return false
+        var succeeded = false
+        try {
+            for (url in ordered) {
+                control.checkpoint()
+                target.delete()
+                val ok = runCatching { downloadFrom(url, target, control, userAgent, onProgress) }.getOrDefault(false)
+                if (ok) {
+                    succeeded = true
+                    return true
+                }
+                if (control.cancelled) return false
+            }
+            return false
+        } finally {
+            if (!succeeded) target.delete()
         }
-        return false
     }
 
     private fun orderBySpeed(urls: List<String>, userAgent: String): List<String> {
@@ -136,6 +144,7 @@ object Downloader {
                     }
                 }
             }
+            control.checkpoint()
             onProgress(Progress(written, total, 0L))
             return total <= 0L || written == total
         } finally {

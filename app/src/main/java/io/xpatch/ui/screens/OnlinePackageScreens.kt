@@ -112,6 +112,7 @@ internal data class OnlineProgress(
     val app: OnlinePackageStore.OnlineApp,
     val version: OnlinePackageStore.OnlineVersion,
     val taskId: Long,
+    val onlyDownload: Boolean = false,
 )
 
 @Composable

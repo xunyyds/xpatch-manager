@@ -324,6 +324,7 @@ fun MainScaffold(
     val modules = catalogState.modules
     val userRefreshTick = catalogState.userRefreshTick
     val catalogReady = catalogState.catalogReady
+    val catalogRevision = catalogState.catalogRevision
     val catalogRequests = remember { Channel<Unit>(Channel.CONFLATED) }
     var catalogNeedsScan by remember { mutableStateOf(false) }
     var catalogForceScan by remember { mutableStateOf(false) }
@@ -332,6 +333,7 @@ fun MainScaffold(
         catalogForceScan = catalogForceScan || force
         catalogRequests.trySend(Unit)
     }
+    var pendingInstallRefresh by remember { mutableStateOf(false) }
     val settings by settingsCenter.settings.collectAsState()
     val signatures by settingsCenter.signatures.collectAsState()
     val defaultSignatureId by settingsCenter.defaultSignatureId.collectAsState()
@@ -376,7 +378,6 @@ fun MainScaffold(
     val onlineFailedDetailUrl = onlineState.failedDetailUrl
     val onlineNotice = onlineState.notice
     val onlineTargetPending = onlineState.targetPending
-    val onlineUseOnlyDownload = onlineState.useOnlyDownload
     val onlineEntries = onlineState.entries
     var historyTab by remember { mutableIntStateOf(0) }
     val onlineVersionsById = onlineCenter.versionsById
@@ -933,7 +934,9 @@ fun MainScaffold(
                 if (access && (logsRuntime.snapshot == null || !hadAccess) && !logsRefreshing) {
                     loadRuntimeLogs(logsUser)
                 }
-                requestCatalogRefresh(true, false)
+                val force = pendingInstallRefresh
+                pendingInstallRefresh = false
+                requestCatalogRefresh(true, force)
             } else if (event == Lifecycle.Event.ON_STOP) {
                 if ((lifecycleOwner as? Activity)?.isChangingConfigurations != true) {
                     RestartCenter.flush(showDialog = false)
@@ -971,7 +974,7 @@ fun MainScaffold(
             context,
             receiver,
             filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED,
         )
         onDispose { context.unregisterReceiver(receiver) }
     }
@@ -1081,8 +1084,11 @@ fun MainScaffold(
             patchCenter.setInstallBlocked(InstallBlock(pkg))
         } else {
             when (InstallHelper.installWithPreferred(context, file, settings.installerPackage)) {
-                InstallLaunch.LAUNCHED -> Unit
-                InstallLaunch.LAUNCHED_FALLBACK -> showMessage(context.getString(R.string.msg_installer_fallback))
+                InstallLaunch.LAUNCHED -> pendingInstallRefresh = true
+                InstallLaunch.LAUNCHED_FALLBACK -> {
+                    pendingInstallRefresh = true
+                    showMessage(context.getString(R.string.msg_installer_fallback))
+                }
                 InstallLaunch.NO_INSTALLER -> showMessage(context.getString(R.string.msg_no_installer))
             }
         }
@@ -1098,8 +1104,11 @@ fun MainScaffold(
             return@fallback
         }
         when (InstallHelper.installWithPreferred(context, outcome.apk, settings.installerPackage)) {
-            InstallLaunch.LAUNCHED -> Unit
-            InstallLaunch.LAUNCHED_FALLBACK -> showMessage(context.getString(R.string.msg_installer_fallback))
+            InstallLaunch.LAUNCHED -> pendingInstallRefresh = true
+            InstallLaunch.LAUNCHED_FALLBACK -> {
+                pendingInstallRefresh = true
+                showMessage(context.getString(R.string.msg_installer_fallback))
+            }
             InstallLaunch.NO_INSTALLER -> showMessage(context.getString(R.string.msg_no_installer))
         }
     }
@@ -1173,6 +1182,7 @@ fun MainScaffold(
         token,
         repoModules,
         patchedApps,
+        catalogRevision,
     ) {
         value = withContext(Dispatchers.IO) {
             buildRepoSnapshot(context, repoStore, repoModules, patchedApps)
@@ -1403,14 +1413,14 @@ fun MainScaffold(
             return@use
         }
         onlineCenter.setCapsule(OnlineCapsuleState.DOWNLOADING)
-        onlineCenter.setProgress(OnlineProgress(app, version, -1L))
+        onlineCenter.setProgress(OnlineProgress(app, version, -1L, onlyDownload))
         scope.launch {
             val resolved = runCatching { onlineCenter.onlineStore.detail(app, version) }.getOrDefault(version)
             val wasHidden = onlineProgress == null
             val id = DownloadCenter.startOnline(context, onlineCenter.onlineStore, app, resolved)
             onlineVersionsById[id] = Pair(app, resolved)
             if (!wasHidden) {
-                onlineCenter.setProgress(OnlineProgress(app, resolved, id))
+                onlineCenter.setProgress(OnlineProgress(app, resolved, id, onlyDownload))
             }
         }
     }
@@ -1427,8 +1437,8 @@ fun MainScaffold(
         val source = nav.page
         scope.launch {
             val requested = if (version == null) module else module.copy(version = version.version)
-            val cached = try {
-                withContext(Dispatchers.IO) { repoStore.cachedApk(requested) != null }
+            val cachedFile = try {
+                withContext(Dispatchers.IO) { repoStore.cachedApk(requested) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -1437,9 +1447,8 @@ fun MainScaffold(
                 showMessage(context.getString(R.string.msg_download_record_unreadable))
                 return@launch
             }
-            if (cached) {
-                if (version == null && nav.page == source) nav.navigate(Page.RepoDownloads)
-                else showMessage(context.getString(R.string.msg_version_already_downloading))
+            if (cachedFile != null) {
+                installModuleFile(module.name, cachedFile, module.packageName)
                 return@launch
             }
             val started = try {
@@ -2833,7 +2842,7 @@ fun MainScaffold(
                 if (saved != null) {
                     val id = DownloadCenter.startOnline(context, onlineCenter.onlineStore, saved.first, saved.second)
                     onlineVersionsById[id] = saved
-                    onlineCenter.setProgress(OnlineProgress(saved.first, saved.second, id))
+                    onlineCenter.setProgress(OnlineProgress(saved.first, saved.second, id, progress.onlyDownload))
                 } else {
                     onlineCenter.setProgress(null)
                 }
@@ -2845,7 +2854,7 @@ fun MainScaffold(
             onDone = {
                 onlineCenter.setProgress(null)
                 val version = onlineVersionsById[progress.taskId]?.second
-                if (version != null && !onlineUseOnlyDownload) {
+                if (version != null && !progress.onlyDownload) {
                     onlineTargetPending?.let { target ->
                         onlineCenter.onlineStore.cachedApk(version.packageName, version.versionCode)?.let { file ->
                             onlineCenter.setTargetPending(null)

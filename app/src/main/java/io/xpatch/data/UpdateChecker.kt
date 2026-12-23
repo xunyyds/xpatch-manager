@@ -128,7 +128,12 @@ object UpdateChecker {
         }
         if (!ok) return@withContext null
         runCatching { target.delete() }
-        if (tmp.renameTo(target)) target else null
+        if (tmp.renameTo(target)) {
+            target
+        } else {
+            tmp.delete()
+            null
+        }
     }
 
     fun compareVersion(left: String, right: String): Int {

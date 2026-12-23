@@ -192,11 +192,11 @@ class RepoStore(private val context: Context) {
         return CacheSnapshot(versions, sorted)
     }
 
-    fun removeDownload(key: String): Boolean {
+    fun removeDownload(key: String): Boolean = synchronized(indexLock) {
         val current = readIndex()
-        val record = current[key] ?: return false
+        val record = current[key] ?: return@synchronized false
         runCatching { File(record.path).delete() }
-        return writeIndex(current - key)
+        writeIndex(current - key)
     }
 
     fun cachedApk(module: RepoModule): File? {
@@ -277,16 +277,21 @@ class RepoStore(private val context: Context) {
         }
         if (!ok) error(context.getString(R.string.msg_download_failed, module.name))
 
-        recordDownload(module.packageName, resolvedVersion, tag, fileName, target)
+        if (!recordDownload(module.packageName, resolvedVersion, tag, fileName, target)) {
+            target.delete()
+            error(context.getString(R.string.msg_download_failed, module.name))
+        }
         target
     }
 
     fun clearCache() {
-        runCatching {
-            File(context.cacheDir, "repo").deleteRecursively()
-            indexFile.delete()
+        synchronized(indexLock) {
+            runCatching {
+                File(context.cacheDir, "repo").deleteRecursively()
+                indexFile.delete()
+            }
+            indexCache = emptyMap()
         }
-        synchronized(indexLock) { indexCache = emptyMap() }
     }
 
     fun cacheSize(): Long = runCatching {
@@ -297,10 +302,10 @@ class RepoStore(private val context: Context) {
         if (indexFile.isFile) indexFile.readText() else ""
     }.getOrDefault("")
 
-    fun restoreIndex(text: String): Boolean {
-        val ok = runCatching { indexFile.writeText(text) }.isSuccess
-        if (ok) invalidate()
-        return ok
+    fun restoreIndex(text: String): Boolean = synchronized(indexLock) {
+        val ok = writeIndexText(text)
+        indexCache = null
+        ok
     }
 
     fun readmeDirectory(): File = readmeDir
@@ -315,7 +320,7 @@ class RepoStore(private val context: Context) {
         tag: String,
         fileName: String,
         file: File,
-    ) {
+    ): Boolean = synchronized(indexLock) {
         val next = readIndex().toMutableMap()
         next[DownloadEntry.keyOf(packageName, version)] = IndexRecord(
             packageName = packageName,
@@ -383,9 +388,26 @@ class RepoStore(private val context: Context) {
                 },
             )
         }
-        val ok = runCatching { indexFile.writeText(json.toString()) }.isSuccess
+        val ok = writeIndexText(json.toString())
         synchronized(indexLock) { indexCache = if (ok) records else null }
         return ok
+    }
+
+    private fun writeIndexText(text: String): Boolean {
+        val tmp = File(indexFile.parentFile, indexFile.name + ".tmp")
+        return try {
+            indexFile.parentFile?.mkdirs()
+            tmp.writeText(text)
+            if (tmp.renameTo(indexFile)) {
+                true
+            } else {
+                tmp.delete()
+                false
+            }
+        } catch (error: Exception) {
+            tmp.delete()
+            false
+        }
     }
 
     private fun request(url: String): String {

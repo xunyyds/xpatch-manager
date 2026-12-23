@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -67,7 +68,9 @@ object DownloadCenter {
                 }
             }.getOrNull()
             controls.remove(id)
-            if (apk != null) {
+            if (control.cancelled) {
+                failTask(id, app.getString(R.string.download_cancelled))
+            } else if (apk != null) {
                 finishTask(id, done = true)
                 AppNotifications.post(
                     app,
@@ -79,8 +82,6 @@ object DownloadCenter {
                     apk,
                     SettingsStore(app).load().installerPackage,
                 )
-            } else if (control.cancelled) {
-                updateTask(id) { it.copy(failed = app.getString(R.string.download_cancelled)) }
             } else {
                 failTask(id, app.getString(R.string.download_failed_retry))
             }
@@ -109,12 +110,12 @@ object DownloadCenter {
                 }
             }.getOrNull()
             controls.remove(id)
-            if (file != null) {
+            if (control.cancelled) {
+                failTask(id, app.getString(R.string.download_cancelled))
+            } else if (file != null) {
                 finishTask(id, done = true)
                 AppNotifications.cancel(app, AppNotifications.downloadId(id))
                 _events.emit(Event.ModuleReady(module, file))
-            } else if (control.cancelled) {
-                updateTask(id) { it.copy(failed = app.getString(R.string.download_cancelled)) }
             } else {
                 failTask(id, app.getString(R.string.msg_download_failed, module.name))
                 _events.emit(Event.Failed(module, app.getString(R.string.download_failed_brief)))
@@ -147,12 +148,13 @@ object DownloadCenter {
             val file = result.getOrNull()
             val failure = result.exceptionOrNull()
             controls.remove(id)
-            if (file != null) {
+            if (control.cancelled) {
+                val cancelledMessage = ctx.getString(R.string.download_cancelled)
+                failTask(id, cancelledMessage)
+                _events.emit(Event.OnlineFailed(app.packageName, version, cancelledMessage))
+            } else if (file != null) {
                 finishTask(id, done = true)
                 _events.emit(Event.OnlineReady(app.packageName, version, file))
-            } else if (control.cancelled) {
-                updateTask(id) { it.copy(failed = ctx.getString(R.string.download_cancelled)) }
-                _events.emit(Event.OnlineFailed(app.packageName, version, ctx.getString(R.string.download_cancelled)))
             } else {
                 val message = (failure as? OnlinePackageStore.DownloadError)?.message
                     ?: ctx.getString(R.string.download_failed_retry)
@@ -249,9 +251,17 @@ object DownloadCenter {
     }
 
     private fun onProgress(id: Long, percent: Int, speed: Long) {
-        val task = _tasks.value[id] ?: return
-        if (task.paused) return
-        updateTask(id) { it.copy(percent = percent, speed = speed) }
+        var accepted = false
+        _tasks.update { tasks ->
+            val task = tasks[id] ?: return@update tasks
+            if (task.paused || task.done || task.failed != null) {
+                accepted = false
+                return@update tasks
+            }
+            accepted = true
+            tasks + (id to task.copy(percent = percent.coerceIn(0, 100), speed = speed))
+        }
+        if (!accepted) return
         val now = System.currentTimeMillis()
         val last = lastNotifyAt[id] ?: 0L
         if (now - last >= 900L) {
@@ -263,7 +273,7 @@ object DownloadCenter {
     private fun refreshNotification(id: Long) {
         val app = appContext?.let { AppLanguage.localizedContext(it) } ?: return
         val task = _tasks.value[id] ?: return
-        if (task.done) return
+        if (task.done || task.failed != null) return
         val percent = task.percent.coerceIn(0, 100)
         val text = when {
             task.failed != null -> task.failed
@@ -302,16 +312,26 @@ object DownloadCenter {
     }
 
     private fun putTask(task: Task) {
-        _tasks.value = _tasks.value + (task.id to task)
+        _tasks.update { it + (task.id to task) }
     }
 
     private fun updateTask(id: Long, transform: (Task) -> Task) {
-        val current = _tasks.value[id] ?: return
-        _tasks.value = _tasks.value + (id to transform(current))
+        _tasks.update { tasks ->
+            val current = tasks[id] ?: return@update tasks
+            tasks + (id to transform(current))
+        }
     }
 
     private fun finishTask(id: Long, done: Boolean) {
-        updateTask(id) { it.copy(done = done, percent = if (done) 100 else it.percent, speed = 0L) }
+        updateTask(id) {
+            it.copy(
+                done = done,
+                percent = if (done) 100 else it.percent,
+                speed = 0L,
+                paused = false,
+                failed = null,
+            )
+        }
         val app = appContext?.let { AppLanguage.localizedContext(it) }
         val task = _tasks.value[id]
         if (done && app != null && task?.kind == Kind.ONLINE) {
@@ -324,7 +344,7 @@ object DownloadCenter {
     }
 
     private fun failTask(id: Long, message: String) {
-        updateTask(id) { it.copy(failed = message, paused = false) }
+        updateTask(id) { it.copy(failed = message, paused = false, done = false, speed = 0L) }
         val app = appContext?.let { AppLanguage.localizedContext(it) }
         val task = _tasks.value[id]
         if (app == null || message == app.getString(R.string.download_cancelled)) return

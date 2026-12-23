@@ -216,7 +216,10 @@ class OnlinePackageStore(private val context: Context) {
             target.delete()
             throw DownloadError(context.getString(R.string.online_error_checksum_failed))
         }
-        recordDownload(app, resolved, target)
+        if (!recordDownload(app, resolved, target)) {
+            target.delete()
+            throw DownloadError(context.getString(R.string.online_error_download_failed, app.name, version.version))
+        }
         target
     }
 
@@ -225,7 +228,7 @@ class OnlinePackageStore(private val context: Context) {
         val entries = ArrayList<OnlineEntry>(records.size)
         for ((key, record) in records) {
             val file = File(record.path)
-            if (!file.isFile) continue
+            if (!file.isFile || file.length() != record.size) continue
             entries.add(
                 OnlineEntry(
                     key = key,
@@ -246,17 +249,17 @@ class OnlinePackageStore(private val context: Context) {
     fun cachedApk(packageName: String, versionCode: String): File? {
         val record = readIndex()[OnlineEntry.keyOf(packageName, versionCode)] ?: return null
         val file = File(record.path)
-        return file.takeIf { it.isFile }
+        return file.takeIf { it.isFile && it.length() == record.size }
     }
 
     fun findAny(packageName: String): OnlineEntry? =
         downloads().firstOrNull { it.packageName == packageName }
 
-    fun removeDownload(key: String): Boolean {
+    fun removeDownload(key: String): Boolean = synchronized(lock) {
         val current = readIndex()
-        val record = current[key] ?: return false
+        val record = current[key] ?: return@synchronized false
         runCatching { File(record.path).delete() }
-        return writeIndex(current - key)
+        writeIndex(current - key)
     }
 
     fun cacheSize(): Long = runCatching {
@@ -264,18 +267,20 @@ class OnlinePackageStore(private val context: Context) {
     }.getOrDefault(0L)
 
     fun clearCache() {
-        runCatching {
-            readmeDir.deleteRecursively()
-            indexFile.delete()
+        synchronized(lock) {
+            runCatching {
+                readmeDir.deleteRecursively()
+                indexFile.delete()
+            }
+            indexCache = null
         }
-        synchronized(lock) { indexCache = null }
     }
 
     fun invalidate() {
         synchronized(lock) { indexCache = null }
     }
 
-    private fun recordDownload(app: OnlineApp, version: OnlineVersion, file: File) {
+    private fun recordDownload(app: OnlineApp, version: OnlineVersion, file: File): Boolean = synchronized(lock) {
         val key = OnlineEntry.keyOf(app.packageName, version.versionCode)
         val next = readIndex().toMutableMap()
         next[key] = IndexRecord(
@@ -343,9 +348,26 @@ class OnlinePackageStore(private val context: Context) {
                 },
             )
         }
-        val ok = runCatching { indexFile.writeText(json.toString()) }.isSuccess
+        val ok = writeIndexText(json.toString())
         synchronized(lock) { indexCache = if (ok) records else null }
         return ok
+    }
+
+    private fun writeIndexText(text: String): Boolean {
+        val tmp = File(indexFile.parentFile, indexFile.name + ".tmp")
+        return try {
+            indexFile.parentFile?.mkdirs()
+            tmp.writeText(text)
+            if (tmp.renameTo(indexFile)) {
+                true
+            } else {
+                tmp.delete()
+                false
+            }
+        } catch (error: Exception) {
+            tmp.delete()
+            false
+        }
     }
 
     private fun request(url: String): Pair<String, String> {

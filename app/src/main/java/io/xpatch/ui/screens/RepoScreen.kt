@@ -844,9 +844,9 @@ internal fun RepoModuleRow(
         else -> ""
     }
     val actionLabel = when {
-        updateAvailable -> R.string.repo_action_update
-        installedVersion != null -> null
+        installedVersion != null && !updateAvailable -> null
         cached -> R.string.repo_action_install
+        updateAvailable -> R.string.repo_action_update
         else -> R.string.repo_action_download
     }
     Row(
@@ -940,12 +940,12 @@ internal fun RepoModuleRow(
             XpCompactButton(
                 text = stringResource(actionLabel),
                 onClick = { onAction(buttonCenter) },
-                container = if (cached && !updateAvailable) {
+                container = if (cached) {
                     MiuixTheme.colorScheme.surfaceContainerHigh
                 } else {
                     MiuixTheme.colorScheme.primaryContainer
                 },
-                contentColor = if (cached && !updateAvailable) {
+                contentColor = if (cached) {
                     MiuixTheme.colorScheme.onSurface
                 } else {
                     MiuixTheme.colorScheme.onPrimaryContainer
@@ -1346,7 +1346,13 @@ internal fun RepoDetailScreen(
 ) {
     val installedMatch = installed != null &&
         !ModuleUpdate.isUpdate(module.version, module.versionCode, installed, installedVersionCode)
-    val actionLabel = stringResource(if (cached) R.string.repo_action_install else R.string.repo_action_download)
+    val actionLabel = stringResource(
+        when {
+            cached -> R.string.repo_action_install
+            !installedMatch && installed != null -> R.string.repo_action_update
+            else -> R.string.repo_action_download
+        },
+    )
     val blocks = rememberMarkdownBlocks(readme)
     var showVersions by remember { mutableStateOf(false) }
 

@@ -32,6 +32,7 @@ internal data class CatalogState(
     val logsUser: Int = UserDirectory.currentUserId(),
     val includeSystem: Boolean = false,
     val userRefreshTick: Int = 0,
+    val catalogRevision: Long = 0L,
 )
 
 internal class CatalogCenter(
@@ -65,6 +66,7 @@ internal class CatalogCenter(
                 modules = loaded.modules,
                 catalogReady = loaded.packageScanComplete,
                 catalogLoading = false,
+                catalogRevision = previous.catalogRevision + 1,
             )
         }
     }
