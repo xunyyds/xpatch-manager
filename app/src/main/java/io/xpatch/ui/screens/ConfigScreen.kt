@@ -1,7 +1,6 @@
 package io.xpatch.ui.screens
 
 import android.content.ClipData
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -20,8 +19,6 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +44,8 @@ import io.xpatch.data.XpUser
 import io.xpatch.patch.PatchOptions
 import io.xpatch.R
 import io.xpatch.ui.components.AppIcon
+import io.xpatch.ui.components.ExpandChevron
+import io.xpatch.ui.components.ExpandCollapse
 import androidx.compose.ui.res.stringResource
 import io.xpatch.ui.components.DialogAction
 import io.xpatch.ui.components.SettingGroup
@@ -377,7 +376,7 @@ internal fun ConfigScreen(
             }
             item { MoreHeader(moreExpanded) { moreExpanded = !moreExpanded } }
             item {
-                AnimatedVisibility(visible = moreExpanded) {
+                ExpandCollapse(visible = moreExpanded) {
                     Column {
                         SettingGroup(stringResource(R.string.config_version_info)) {
                             VersionRow(
@@ -663,11 +662,9 @@ private fun MoreHeader(expanded: Boolean, onClick: () -> Unit) {
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         Spacer(Modifier.width(Space.xs))
-        Icon(
-            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-            contentDescription = null,
+        ExpandChevron(
+            expanded = expanded,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(IconSize.small),
         )
     }
 }

@@ -1,5 +1,19 @@
 package io.xpatch.data
 
+import io.xpatch.ui.screens.RepoInstallSnapshot
+
+internal data class RepoUpdateItem(
+    val module: RepoStore.RepoModule,
+    val installedVersion: String?,
+    val installedVersionCode: Long?,
+    val cached: Boolean,
+)
+
+internal data class RepoUpdateSummary(
+    val updates: List<RepoUpdateItem>,
+    val count: Int = updates.size,
+)
+
 object ModuleUpdate {
 
     fun compare(
@@ -19,6 +33,26 @@ object ModuleUpdate {
         installedVersion: String?,
         installedCode: Long?,
     ): Boolean = compare(remoteVersion, remoteCode, installedVersion, installedCode) > 0
+
+    internal fun summarizeUpdates(
+        modules: List<RepoStore.RepoModule>,
+        snapshot: RepoInstallSnapshot,
+    ): RepoUpdateSummary {
+        val updates = modules.mapNotNull { module ->
+            val installedVersion = snapshot.versionNameOf(module.packageName) ?: return@mapNotNull null
+            val installedVersionCode = snapshot.versionCodeOf(module.packageName)
+            if (!isUpdate(module.version, module.versionCode, installedVersion, installedVersionCode)) {
+                return@mapNotNull null
+            }
+            RepoUpdateItem(
+                module = module,
+                installedVersion = installedVersion,
+                installedVersionCode = installedVersionCode,
+                cached = snapshot.isCached(module),
+            )
+        }.sortedByDescending { it.module.updateTime }
+        return RepoUpdateSummary(updates)
+    }
 
     private fun compareCodes(remote: Long, installed: Long?): Int {
         if (remote <= 0L || installed == null || installed <= 0L) return 0

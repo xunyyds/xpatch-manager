@@ -73,6 +73,7 @@ import io.xpatch.patch.InstallHelper
 import io.xpatch.patch.PatchLog
 import io.xpatch.ui.components.ColorHex
 import io.xpatch.ui.components.DialogAction
+import io.xpatch.ui.components.ExpandCollapse
 import io.xpatch.ui.components.SettingGroup
 import io.xpatch.ui.components.SettingItem
 import io.xpatch.ui.components.SettingSelectRow
@@ -715,7 +716,7 @@ private fun ThemeColorDialog(
                 color = MiuixTheme.colorScheme.error,
             )
         }
-        if (customExpanded) {
+        ExpandCollapse(visible = customExpanded) {
             Spacer(Modifier.height(Space.m))
             ColorPicker(
                 color = pickerColor,

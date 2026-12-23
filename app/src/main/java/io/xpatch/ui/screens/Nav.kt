@@ -51,6 +51,7 @@ internal sealed interface Page {
         val app: AppInfo,
     ) : Page
     data object Repo : Page
+    data object ModuleUpdates : Page
     data object RepoDownloads : Page
     data object OnlineDownloads : Page
     data class RepoDetail(val module: RepoStore.RepoModule) : Page
@@ -161,6 +162,7 @@ internal fun navKeyOf(page: Page, tab: Tab): String = when (page) {
     is Page.Releases -> "releases"
     is Page.PatchHistory -> "history"
     is Page.Repo -> "repo"
+    is Page.ModuleUpdates -> "moduleUpdates"
     is Page.RepoDownloads -> "repoDownloads"
     is Page.OnlineDownloads -> "onlineDownloads"
     is Page.RepoDetail -> "repoDetail:" + page.module.packageName

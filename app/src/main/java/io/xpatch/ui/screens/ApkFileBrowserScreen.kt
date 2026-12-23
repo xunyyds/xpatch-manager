@@ -59,7 +59,6 @@ import io.xpatch.data.PermissionCenter
 import io.xpatch.ui.components.BusyRow
 import io.xpatch.ui.components.EmptyState
 import io.xpatch.ui.components.GroupHeader
-import io.xpatch.ui.components.SearchField
 import io.xpatch.ui.components.XpBanner
 import io.xpatch.ui.components.XpChip
 import io.xpatch.ui.components.XpCompactButton
@@ -83,13 +82,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun ApkFileBrowserScreen(
     onPick: (File) -> Unit,
+    query: String,
+    onQueryChange: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val defaultDir = remember { ApkFileCatalog.startDir(context) }
 
     var current by remember { mutableStateOf(defaultDir) }
     var bookmarks by remember { mutableStateOf(loadBookmarks(context)) }
-    var query by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
     var granted by remember { mutableStateOf(ApkFileCatalog.storageGranted(context)) }
 
@@ -131,7 +131,15 @@ internal fun ApkFileBrowserScreen(
     val snapshot = listing
     val keyword = query.trim()
 
-    Column(Modifier.fillMaxSize().padding(top = LocalTopBarPadding.current)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            top = LocalTopBarPadding.current,
+            bottom = rememberListBottomPadding(false),
+        ),
+    ) {
+        item(key = "browser-top") {
+            Column {
         PathCard(
             path = ApkFileCatalog.displayPath(context, current),
             canGoUp = current.parentFile != null,
@@ -172,12 +180,6 @@ internal fun ApkFileBrowserScreen(
             }
         }
 
-        SearchField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = stringResource(R.string.apk_browser_search_placeholder),
-        )
-
         if (!granted) {
             XpBanner(
                 icon = Icons.Rounded.Key,
@@ -198,10 +200,8 @@ internal fun ApkFileBrowserScreen(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = rememberListBottomPadding(false)),
-        ) {
+            }
+        }
             val data = snapshot
             if (data == null) {
                 item { BusyRow(stringResource(R.string.apk_browser_reading_dir)) }
@@ -282,7 +282,6 @@ internal fun ApkFileBrowserScreen(
                 }
             }
         }
-    }
 }
 
 @Composable

@@ -1,7 +1,6 @@
 package io.xpatch.ui.components
 
 import android.content.ClipData
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -193,14 +190,12 @@ internal fun XpDiagnosticDialog(
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
-                Icon(
-                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = null,
+                ExpandChevron(
+                    expanded = expanded,
                     tint = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier.size(IconSize.small),
                 )
             }
-            AnimatedVisibility(visible = expanded) {
+            ExpandCollapse(visible = expanded) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

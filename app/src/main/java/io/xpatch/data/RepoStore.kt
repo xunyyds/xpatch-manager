@@ -89,12 +89,14 @@ class RepoStore(private val context: Context) {
         return runCatching { file.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
+    fun lastCheckedAt(): Long = prefs.getLong(KEY_LAST_CHECKED_AT, 0L)
+
     suspend fun fetch(): List<RepoModule> = withContext(Dispatchers.IO) {
         val root = JSONObject(request(MODULES_URL))
         val array = root.optJSONArray("modules") ?: JSONArray()
         runCatching { readmeDir.mkdirs() }
 
-        buildList {
+        val modules = buildList {
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
                 val pkg = item.optString("pkg")
@@ -130,6 +132,8 @@ class RepoStore(private val context: Context) {
                 )
             }
         }.sortedBy { it.name.lowercase() }
+        prefs.edit().putLong(KEY_LAST_CHECKED_AT, System.currentTimeMillis()).apply()
+        modules
     }
 
     fun downloads(): List<DownloadEntry> {
@@ -412,6 +416,7 @@ class RepoStore(private val context: Context) {
         const val INFO_URL = BASE + "info/"
         const val FILE_URL = BASE + "file/"
         const val USER_AGENT = "XPatch/0.1.0"
+        const val KEY_LAST_CHECKED_AT = "last_checked_at"
 
         fun JSONArray?.toStringList(): List<String> {
             if (this == null) return emptyList()

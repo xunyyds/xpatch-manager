@@ -3,6 +3,7 @@ package io.xpatch.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import io.xpatch.R
 import io.xpatch.data.BackupArchive
 import io.xpatch.data.DiagLog
 import io.xpatch.data.DownloadCenter
@@ -11,6 +12,7 @@ import io.xpatch.data.ManagerServices
 import io.xpatch.data.OnlinePackageStore
 import io.xpatch.data.PatchRecord
 import io.xpatch.data.RepoStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,9 @@ import kotlinx.coroutines.withContext
 internal data class RepoState(
     val modules: List<RepoStore.RepoModule> = emptyList(),
     val busy: Boolean = false,
+    val checking: Boolean = false,
+    val checkFailed: Boolean = false,
+    val lastCheckedAt: Long = 0L,
     val downloadTaskIds: Map<String, Long> = emptyMap(),
     val error: String? = null,
 )
@@ -31,19 +36,63 @@ internal class RepoCenter(
     private val services: ManagerServices,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(RepoState())
+    private val _state = MutableStateFlow(RepoState(lastCheckedAt = services.repoStore.lastCheckedAt()))
     val state: StateFlow<RepoState> = _state.asStateFlow()
 
     fun setModules(modules: List<RepoStore.RepoModule>) {
-        _state.update { it.copy(modules = modules) }
+        _state.update {
+            it.copy(
+                modules = modules,
+                lastCheckedAt = services.repoStore.lastCheckedAt(),
+                checkFailed = false,
+            )
+        }
     }
 
     fun setBusy(busy: Boolean) {
-        _state.update { it.copy(busy = busy) }
+        _state.update {
+            it.copy(
+                busy = busy,
+                checking = busy,
+                checkFailed = if (busy) false else it.checkFailed,
+            )
+        }
     }
 
     fun setError(error: String?) {
-        _state.update { it.copy(error = error) }
+        _state.update {
+            it.copy(
+                error = error,
+                checkFailed = when {
+                    error == null -> false
+                    it.checking -> true
+                    else -> it.checkFailed
+                },
+            )
+        }
+    }
+
+    fun isCheckDue(now: Long = System.currentTimeMillis()): Boolean {
+        val last = _state.value.lastCheckedAt
+        return last <= 0L || now - last >= CHECK_INTERVAL_MS
+    }
+
+    suspend fun checkForUpdates(): Boolean {
+        if (_state.value.busy) return false
+        setBusy(true)
+        setError(null)
+        return try {
+            val modules = services.repoStore.fetch()
+            setModules(modules)
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            setError(error.message ?: services.context.getString(R.string.msg_repo_fetch_failed))
+            false
+        } finally {
+            setBusy(false)
+        }
     }
 
     fun startDownload(module: RepoStore.RepoModule, version: RepoStore.RemoteVersion?): Boolean {
@@ -52,13 +101,19 @@ internal class RepoCenter(
         val id = DownloadCenter.startModule(services.context, services.repoStore, module, version)
         _state.update { it.copy(downloadTaskIds = it.downloadTaskIds + (key to id), error = null) }
         viewModelScope.launch {
-            DownloadCenter.tasks.first { tasks ->
+            val task = DownloadCenter.tasks.first { tasks ->
                 val task = tasks[id]
                 task == null || task.done || task.failed != null
+            }[id]
+            if (task?.done != true) {
+                _state.update { it.copy(downloadTaskIds = it.downloadTaskIds - key) }
             }
-            _state.update { it.copy(downloadTaskIds = it.downloadTaskIds - key) }
         }
         return true
+    }
+
+    companion object {
+        const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
     }
 }
 

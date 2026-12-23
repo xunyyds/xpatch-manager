@@ -1,7 +1,6 @@
 package io.xpatch.ui.screens
 
 import android.content.ClipData
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,8 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -54,6 +51,8 @@ import io.xpatch.data.XpUser
 import io.xpatch.model.AppInfo
 import io.xpatch.model.ModuleInfo
 import io.xpatch.ui.components.AppIcon
+import io.xpatch.ui.components.ExpandChevron
+import io.xpatch.ui.components.ExpandCollapse
 import io.xpatch.ui.components.EmptyState
 import io.xpatch.ui.components.GroupHeader
 import io.xpatch.ui.components.SearchField
@@ -68,6 +67,7 @@ import io.xpatch.ui.components.rememberGlassMenuController
 import io.xpatch.ui.theme.Alpha
 import io.xpatch.ui.theme.ControlHeight
 import io.xpatch.ui.theme.IconSize
+import io.xpatch.ui.theme.LocalOs4Backdrop
 import io.xpatch.ui.theme.PagePad
 import io.xpatch.ui.theme.Radius
 import io.xpatch.ui.theme.RowMetrics
@@ -382,15 +382,15 @@ internal fun AppScopeScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Icon(
-                        imageVector = if (detailsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = stringResource(if (detailsExpanded) R.string.config_collapse else R.string.config_expand),
+                    ExpandChevron(
+                        expanded = detailsExpanded,
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.size(IconSize.medium),
+                        contentDescription = stringResource(if (detailsExpanded) R.string.config_collapse else R.string.config_expand),
+                        size = IconSize.medium,
                     )
                 }
 
-                AnimatedVisibility(visible = detailsExpanded) {
+                ExpandCollapse(visible = detailsExpanded) {
                     Column(Modifier.fillMaxWidth()) {
                         DetailRow(stringResource(R.string.scope_install_time), meta?.installTime ?: stringResource(R.string.scope_unknown))
                         if (users.size > 1) {
@@ -423,6 +423,7 @@ internal fun AppScopeScreen(
                         SearchField(
                             query, onQueryChange, stringResource(R.string.scope_search_placeholder),
                             outsidePadding = PaddingValues(horizontal = PagePad.gutter),
+                            backdrop = LocalOs4Backdrop.current,
                         )
                     }
                     SortMenu(
@@ -681,11 +682,10 @@ private fun ScopeModuleRow(
                             maxLines = 1,
                         )
                         Spacer(Modifier.width(Space.xxs))
-                        Icon(
-                            Icons.Rounded.ExpandMore,
-                            contentDescription = stringResource(R.string.scope_select_api_cd),
+                        ExpandChevron(
+                            expanded = false,
                             tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(IconSize.small),
+                            contentDescription = stringResource(R.string.scope_select_api_cd),
                         )
                     }
                 }

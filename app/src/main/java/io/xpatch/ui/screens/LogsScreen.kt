@@ -96,8 +96,8 @@ import io.xpatch.data.PermissionCenter
 import io.xpatch.data.RuntimeLogStore
 import io.xpatch.data.XpUser
 import io.xpatch.ui.components.EmptyState
+import io.xpatch.ui.components.ExpandCollapse
 import io.xpatch.ui.components.PullRefreshBox
-import io.xpatch.ui.components.SearchField
 import io.xpatch.ui.components.SegmentedControl
 import io.xpatch.ui.components.Spinner
 import io.xpatch.ui.components.XpCompactButton
@@ -175,8 +175,6 @@ internal fun LogsScreen(
     val appContext = AppLanguage.localizedContext(LocalContext.current.applicationContext)
     val store = remember(fullSearchStore, appContext) { fullSearchStore ?: RuntimeLogStore(context = appContext) }
 
-    var queryText by remember { mutableStateOf(state.query) }
-    var crashQueryText by remember { mutableStateOf(state.crashQuery) }
     var filterOpen by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<ClearOutcome?>(null) }
     var clearSheetOpen by remember { mutableStateOf(false) }
@@ -185,23 +183,6 @@ internal fun LogsScreen(
     var crashUsage by remember { mutableStateOf(CrashCatalog.Usage(0, 0L, 0, 0L)) }
     var diagDetail by remember { mutableStateOf<String?>(null) }
     val expandedEntries = remember { mutableStateMapOf<String, Boolean>() }
-
-    LaunchedEffect(state.tab) {
-        queryText = state.query
-        crashQueryText = state.crashQuery
-    }
-
-    LaunchedEffect(queryText) {
-        if (queryText == state.query) return@LaunchedEffect
-        delay(LOGS_SEARCH_DEBOUNCE_MS)
-        state.query = queryText
-    }
-
-    LaunchedEffect(crashQueryText) {
-        if (crashQueryText == state.crashQuery) return@LaunchedEffect
-        delay(LOGS_SEARCH_DEBOUNCE_MS)
-        state.crashQuery = crashQueryText
-    }
 
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(runtime.entries) {
@@ -466,22 +447,14 @@ internal fun LogsScreen(
                 var failureExpanded by remember(viewUser, snapshot?.failures) { mutableStateOf(false) }
                 val reset = {
                     state.resetFilters()
-                    queryText = ""
                 }
                 val header: @Composable () -> Unit = {
                     Column(Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = PagePad.gutter),
-                            horizontalArrangement = Arrangement.spacedBy(Space.s),
+                            horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SearchField(
-                                value = queryText,
-                                onValueChange = { queryText = it },
-                                placeholder = stringResource(R.string.logs_search_placeholder),
-                                modifier = Modifier.weight(1f),
-                                outsidePadding = PaddingValues(0.dp),
-                            )
                             if (users.size > 1) {
                                 LogUserMenu(users, viewUser, onViewUserChange)
                             }
@@ -555,12 +528,6 @@ internal fun LogsScreen(
                     }
                 }
             } else {
-                SearchField(
-                    value = crashQueryText,
-                    onValueChange = { crashQueryText = it },
-                    placeholder = stringResource(R.string.logs_search_crash_placeholder),
-                    outsidePadding = PaddingValues(horizontal = PagePad.gutter),
-                )
                 if (crashes.isNotEmpty()) {
                     SlimStatusLine(
                         matched = shownCrashes.size,
@@ -570,7 +537,6 @@ internal fun LogsScreen(
                         refreshing = false,
                         onReset = {
                             state.crashQuery = ""
-                            crashQueryText = ""
                         },
                     )
                 }
@@ -584,7 +550,6 @@ internal fun LogsScreen(
                     onRefresh = onRefreshCrashes,
                     onReset = {
                         state.crashQuery = ""
-                        crashQueryText = ""
                     },
                 )
             }
@@ -607,7 +572,6 @@ internal fun LogsScreen(
                 onDismiss = { filterOpen = false },
                 onReset = {
                     state.resetFilters()
-                    queryText = ""
                 },
             )
         }
@@ -1195,8 +1159,7 @@ private fun RuntimeLogList(
         refreshing = runtime.refreshing,
         onRefresh = { if (!runtime.loading) onRefresh() },
         modifier = modifier.fillMaxSize(),
-        topPadding = 0.dp,
-    ) {
+            ) {
         Box(Modifier.fillMaxSize()) {
             val bottom = rememberListBottomPadding(true)
             LaunchedEffect(listState, runtime.hasMore, runtime.loadingMore, runtime.loading, runtime.entries.size) {
@@ -1339,8 +1302,7 @@ private fun CrashList(
             onRefresh()
         },
         modifier = modifier.fillMaxSize(),
-        topPadding = 0.dp,
-    ) {
+            ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -1468,7 +1430,7 @@ private fun CrashCard(report: CrashReport, query: String) {
                 color = MiuixTheme.colorScheme.error,
             )
         }
-        if (expanded) {
+        ExpandCollapse(visible = expanded) {
             Spacer(Modifier.height(Space.s))
             report.fields.forEach { field -> DetailLine(field.label, field.value) }
             DetailLine(stringResource(R.string.logs_file), report.path)

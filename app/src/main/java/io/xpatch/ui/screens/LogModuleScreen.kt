@@ -37,7 +37,6 @@ import io.xpatch.R
 import io.xpatch.data.RuntimeLogStore
 import io.xpatch.ui.components.BottomSheet
 import io.xpatch.ui.components.EmptyState
-import io.xpatch.ui.components.SearchField
 import io.xpatch.ui.components.XpChip
 import io.xpatch.ui.components.XpTag
 import io.xpatch.ui.format.tabularNumbers
@@ -79,48 +78,23 @@ internal fun LogModuleScreen(
     }
     val days = remember(entries) { daysOf(entries) }
 
-    Column(Modifier.fillMaxSize().padding(top = LocalTopBarPadding.current)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .pointerInput(Unit) {
-                    detectTapGestures(onDoubleTap = {
-                        scope.launch { listState.animateScrollToItem(0) }
-                    })
-                },
-        ) {
-            ModuleSummaryCard(
-                module = module,
-                framework = framework,
-                targets = targets,
-                total = entries.size,
-                filteredCount = filtered.size,
-                filterActive = state.filterActive,
-                sortChanged = state.sortChanged,
-                onOpenFilter = { filterOpen = true },
-                onReset = { state.reset() },
-            )
-        }
-
-        SearchField(
-            value = state.query,
-            onValueChange = { state.query = it },
-            placeholder = stringResource(R.string.logs_search_placeholder),
-        )
+    Box(Modifier.fillMaxSize()) {
         if (filtered.isEmpty()) {
-            EmptyState(
-                text = stringResource(if (state.filterActive) R.string.logmod_no_log_filtered else R.string.logmod_no_log),
-                icon = Icons.Rounded.BugReport,
-            ) {
-                if (state.filterActive) {
-                    MiuixTextButton(
-                        text = stringResource(R.string.logs_reset_filters),
-                        onClick = { state.reset() },
-                        colors = ButtonDefaults.textButtonColors(
-                            color = Color.Transparent,
-                            textColor = MiuixTheme.colorScheme.primary,
-                        ),
-                    )
+            Column(Modifier.fillMaxSize().padding(top = LocalTopBarPadding.current)) {
+                EmptyState(
+                    text = stringResource(if (state.filterActive) R.string.logmod_no_log_filtered else R.string.logmod_no_log),
+                    icon = Icons.Rounded.BugReport,
+                ) {
+                    if (state.filterActive) {
+                        MiuixTextButton(
+                            text = stringResource(R.string.logs_reset_filters),
+                            onClick = { state.reset() },
+                            colors = ButtonDefaults.textButtonColors(
+                                color = Color.Transparent,
+                                textColor = MiuixTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
                 }
             }
         } else {
@@ -128,8 +102,31 @@ internal fun LogModuleScreen(
                 entries = filtered,
                 state = state,
                 listState = listState,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 onCopy = onCopy,
+                header = {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectTapGestures(onDoubleTap = {
+                                    scope.launch { listState.animateScrollToItem(0) }
+                                })
+                            },
+                    ) {
+                        ModuleSummaryCard(
+                            module = module,
+                            framework = framework,
+                            targets = targets,
+                            total = entries.size,
+                            filteredCount = filtered.size,
+                            filterActive = state.filterActive,
+                            sortChanged = state.sortChanged,
+                            onOpenFilter = { filterOpen = true },
+                            onReset = { state.reset() },
+                        )
+                    }
+                },
             )
         }
     }
@@ -248,15 +245,17 @@ private fun ModuleLogList(
     listState: LazyListState,
     modifier: Modifier = Modifier,
     onCopy: (RuntimeLogStore.Entry) -> Unit,
+    header: @Composable () -> Unit = {},
 ) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            top = Space.xs,
+            top = LocalTopBarPadding.current + Space.xs,
             bottom = rememberListBottomPadding(false),
         ),
     ) {
+        item(key = "logmod-summary") { header() }
         itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
             val previousDay = entries.getOrNull(index - 1)?.day
             if (entry.day != previousDay) {

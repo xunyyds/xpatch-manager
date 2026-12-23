@@ -187,8 +187,7 @@ private fun PatchHistoryPanel(
             refreshing = refreshing,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
-            topPadding = 0.dp,
-        ) {
+                    ) {
             LazyColumn(
                 state = rememberPageScrollState(),
                 contentPadding = PaddingValues(bottom = rememberListBottomPadding(false)),

@@ -1,6 +1,7 @@
 package io.xpatch.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,11 +22,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,9 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -60,11 +64,15 @@ import io.xpatch.data.ModuleUpdate
 import io.xpatch.data.RepoStore
 import io.xpatch.ui.components.BottomSheet
 import io.xpatch.ui.components.DialogAction
+import io.xpatch.ui.components.ExpandChevron
+import io.xpatch.ui.components.ExpandCollapse
 import io.xpatch.ui.components.EmptyState
 import io.xpatch.ui.components.GroupHeader
 import io.xpatch.ui.components.PullRefreshBox
 import io.xpatch.ui.components.SearchField
 import io.xpatch.ui.components.SegmentedControl
+import io.xpatch.ui.components.SortMenu
+import io.xpatch.ui.components.SortOption
 import io.xpatch.ui.components.Spinner
 import io.xpatch.ui.components.XPatchDialog
 import io.xpatch.ui.components.XpChip
@@ -73,9 +81,8 @@ import io.xpatch.ui.components.XpPrimaryButton
 import io.xpatch.ui.components.XpTag
 import io.xpatch.ui.components.centerInRoot
 import io.xpatch.ui.components.markdownItems
-import io.xpatch.ui.components.glassMenuAnchor
-import io.xpatch.ui.components.rememberGlassMenuController
 import io.xpatch.ui.components.rememberMarkdownBlocks
+import io.xpatch.ui.format.daysAgo
 import io.xpatch.ui.format.formatTime
 import io.xpatch.ui.format.formatVersion
 import io.xpatch.ui.format.readableSize
@@ -104,20 +111,36 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val SCOPE_SYSTEM = "system"
 private const val SCOPE_FRAMEWORK = "android"
 
-private val RepoSortLabelRes = listOf(
-    R.string.repo_sort_update_first, R.string.repo_sort_update_time, R.string.repo_sort_install_time,
-    R.string.repo_sort_app_name, R.string.repo_sort_downloaded_first, R.string.repo_sort_create_time,
-    R.string.repo_sort_version, R.string.repo_sort_scope_count, R.string.repo_sort_pkg_az,
+private data class RepoSortChoice(val code: Int, val labelRes: Int)
+
+private val RepoSortPrimary = listOf(
+    RepoSortChoice(0, R.string.repo_sort_update_first),
+    RepoSortChoice(1, R.string.repo_sort_recent),
+    RepoSortChoice(3, R.string.repo_sort_module_name),
+    RepoSortChoice(7, R.string.repo_sort_scope_count),
 )
+
+private val RepoSortMore = listOf(
+    RepoSortChoice(2, R.string.repo_sort_install_time),
+    RepoSortChoice(4, R.string.repo_sort_downloaded_first),
+    RepoSortChoice(5, R.string.repo_sort_create_time),
+    RepoSortChoice(6, R.string.repo_sort_version),
+    RepoSortChoice(8, R.string.repo_sort_pkg_az),
+)
+
+private val RepoSortAll = RepoSortPrimary + RepoSortMore
 
 internal data class RepoInstalledApp(
     val versionName: String?,
@@ -275,16 +298,15 @@ internal fun RepoPageScreen(
     readmeText: (String) -> String?,
     downloadTaskIds: Map<String, Long>,
     downloadTask: (Long) -> DownloadCenter.Task?,
+    query: String,
+    onQueryChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onOpenDetail: (RepoStore.RepoModule) -> Unit,
     onAction: (RepoStore.RepoModule, Offset) -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     var broadSearch by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableIntStateOf(0) }
     var descending by rememberSaveable { mutableStateOf(false) }
-    val glassMenu = rememberGlassMenuController()
-    var sortMenuBounds by remember { mutableStateOf(Rect.Zero) }
     var chip89 by rememberSaveable { mutableStateOf(false) }
     var chip100 by rememberSaveable { mutableStateOf(false) }
     var chipLsp by rememberSaveable { mutableStateOf(false) }
@@ -294,6 +316,7 @@ internal fun RepoPageScreen(
     var scopeTarget by rememberSaveable { mutableStateOf<String?>(null) }
     var filterSheet by remember { mutableStateOf(false) }
     var scopePicker by remember { mutableStateOf(false) }
+    var authorPicker by remember { mutableStateOf(false) }
 
     val debouncedQuery by produceState(initialValue = query, query) {
         delay(160)
@@ -301,6 +324,9 @@ internal fun RepoPageScreen(
     }
 
     val readmeCache = remember { ReadmeTextCache() }
+    val authors = remember(modules) {
+        modules.map { it.author }.filter { it.isNotBlank() }.distinct().sorted()
+    }
 
     val repoQuery = RepoQuery(
         modules = modules,
@@ -323,84 +349,63 @@ internal fun RepoPageScreen(
         }
     }
 
-    val filtersActive = chip89 || chip100 || chipLsp || recentDays > 0 || statuses.isNotEmpty() ||
-        authorFilter != null || scopeTarget != null || broadSearch
-    val sortActive = sort != 0 || descending
+    val activeFilterCount = (if (chip89) 1 else 0) + (if (chip100) 1 else 0) +
+        (if (chipLsp) 1 else 0) + (if (recentDays > 0) 1 else 0) + statuses.size +
+        (if (authorFilter != null) 1 else 0) + (if (scopeTarget != null) 1 else 0) +
+        (if (broadSearch) 1 else 0)
+    val filtersActive = activeFilterCount > 0
 
-    Column(Modifier.fillMaxSize().padding(top = LocalTopBarPadding.current)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PagePad.gutter, vertical = Space.s),
-            horizontalArrangement = Arrangement.spacedBy(Space.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchField(
-                query,
-                { query = it },
-                stringResource(R.string.repo_search_placeholder),
-                modifier = Modifier.weight(1f),
-                outsidePadding = PaddingValues(0.dp),
-            )
-            IconButton(
-                onClick = { filterSheet = true },
-                backgroundColor = if (filtersActive) {
-                    MiuixTheme.colorScheme.primaryContainer
-                } else {
-                    MiuixTheme.colorScheme.surfaceContainerHighest
-                },
-                cornerRadius = Radius.control,
+    fun clearFilters() {
+        chip89 = false
+        chip100 = false
+        chipLsp = false
+        recentDays = 0
+        statuses = emptySet()
+        authorFilter = null
+        scopeTarget = null
+        broadSearch = false
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (activeFilterCount > 0) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = LocalTopBarPadding.current)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = PagePad.gutter)
+                    .padding(bottom = Space.xs),
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.Rounded.Tune,
-                    contentDescription = stringResource(R.string.repo_filter_cd),
-                    modifier = Modifier.size(IconSize.medium),
-                    tint = if (filtersActive) {
-                        MiuixTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantActions
-                    },
-                )
-            }
-            Box(Modifier.glassMenuAnchor { sortMenuBounds = it }) {
-                IconButton(
-                    onClick = {
-                        glassMenu.show(sortMenuBounds) {
-                            RepoSortLabelRes.forEachIndexed { index, labelRes ->
-                                GlassPopupItem(
-                                    text = stringResource(labelRes),
-                                    selected = index == sort,
-                                    onClick = {
-                                        glassMenu.dismiss()
-                                        sort = index
-                                    },
-                                )
-                            }
-                            GlassPopupItem(
-                                text = stringResource(R.string.repo_sort_descending),
-                                selected = descending,
-                                onClick = { descending = !descending },
-                            )
-                        }
-                    },
-                    backgroundColor = if (sortActive) {
-                        MiuixTheme.colorScheme.primaryContainer
-                    } else {
-                        MiuixTheme.colorScheme.surfaceContainerHighest
-                    },
-                    cornerRadius = Radius.control,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.Sort,
-                        contentDescription = stringResource(R.string.repo_sort_cd),
-                        modifier = Modifier.size(IconSize.medium),
-                        tint = if (sortActive) {
-                            MiuixTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantActions
-                        },
-                    )
+                if (chip89) RepoActiveFilterChip("XP89") { chip89 = false }
+                if (chip100) RepoActiveFilterChip("XP100") { chip100 = false }
+                if (chipLsp) RepoActiveFilterChip("LSPatch") { chipLsp = false }
+                if (recentDays > 0) {
+                    RepoActiveFilterChip(
+                        if (recentDays == 7) stringResource(R.string.repo_time_7d) else stringResource(R.string.repo_time_30d),
+                    ) { recentDays = 0 }
                 }
+                statuses.sorted().forEach { code ->
+                    RepoActiveFilterChip(repoStatusLabel(code)) { statuses = statuses - code }
+                }
+                scopeTarget?.let { target ->
+                    RepoActiveFilterChip(scopeLabel(target)) { scopeTarget = null }
+                }
+                authorFilter?.let { author ->
+                    RepoActiveFilterChip(author) { authorFilter = null }
+                }
+                if (broadSearch) RepoActiveFilterChip(stringResource(R.string.repo_filter_readme)) { broadSearch = false }
+                MiuixTextButton(
+                    text = stringResource(R.string.repo_filter_clear_all),
+                    onClick = { clearFilters() },
+                    colors = ButtonDefaults.textButtonColors(
+                        color = Color.Transparent,
+                        textColor = MiuixTheme.colorScheme.primary,
+                    ),
+                    textStyle = MiuixTheme.textStyles.footnote1,
+                    insideMargin = PaddingValues(horizontal = Space.m, vertical = Space.xs),
+                )
             }
         }
 
@@ -414,12 +419,10 @@ internal fun RepoPageScreen(
                 authorFilter = authorFilter, onClearAuthor = { authorFilter = null },
                 scopeTarget = scopeTarget, onClearScope = { scopeTarget = null }, onPickScope = { scopePicker = true },
                 broadSearch = broadSearch, onBroadSearch = { broadSearch = it },
+                resultCount = ordered.size,
+                onPickAuthor = { authorPicker = true },
                 onDismiss = { filterSheet = false },
-                onReset = {
-                    chip89 = false; chip100 = false; chipLsp = false
-                    recentDays = 0; statuses = emptySet()
-                    authorFilter = null; scopeTarget = null; broadSearch = false
-                },
+                onReset = { clearFilters() },
             )
         }
 
@@ -432,16 +435,26 @@ internal fun RepoPageScreen(
                 },
             )
         }
+        if (authorPicker) {
+            AuthorPickerDialog(
+                authors = authors,
+                selected = authorFilter,
+                onDismiss = { authorPicker = false },
+                onPick = {
+                    authorFilter = it
+                    authorPicker = false
+                },
+            )
+        }
 
         PullRefreshBox(
             refreshing = busy,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
-            topPadding = 0.dp,
-        ) {
+                    ) {
             LazyColumn(
                 state = rememberPageScrollState(),
-                contentPadding = PaddingValues(bottom = rememberListBottomPadding(false)),
+                contentPadding = PaddingValues(top = LocalTopBarPadding.current + Space.xs, bottom = rememberListBottomPadding(false)),
             ) {
                 item {
                     Row(
@@ -452,17 +465,26 @@ internal fun RepoPageScreen(
                     ) {
                         Box(Modifier.weight(1f)) {
                             GroupHeader(
-                                if (ordered.size == modules.size) {
-                                    stringResource(R.string.repo_count_all, ordered.size)
-                                } else {
-                                    stringResource(R.string.repo_count_filtered, ordered.size, modules.size)
-                                },
+                                stringResource(R.string.repo_count_total, ordered.size),
                             )
                         }
-                        Text(
-                            stringResource(RepoSortLabelRes[sort]) + if (descending) " ↓" else "",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        RepoIconAction(
+                            icon = Icons.Rounded.Tune,
+                            contentDescription = if (activeFilterCount > 0) {
+                                stringResource(R.string.repo_filter_count, activeFilterCount)
+                            } else {
+                                stringResource(R.string.repo_filter_cd)
+                            },
+                            onClick = { filterSheet = true },
+                            active = filtersActive,
+                            badge = activeFilterCount,
+                        )
+                        Spacer(Modifier.width(Space.s))
+                        RepoSortMenu(
+                            selectedCode = sort,
+                            descending = descending,
+                            onSelect = { sort = it },
+                            onDescendingChange = { descending = it },
                         )
                     }
                 }
@@ -506,6 +528,194 @@ internal fun RepoPageScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepoSortMenu(
+    selectedCode: Int,
+    descending: Boolean,
+    onSelect: (Int) -> Unit,
+    onDescendingChange: (Boolean) -> Unit,
+) {
+    var moreExpanded by remember { mutableStateOf(false) }
+    val primaryOptions = RepoSortPrimary.map {
+        SortOption(it.code.toString(), stringResource(it.labelRes))
+    }
+    SortMenu(
+        options = primaryOptions,
+        selectedId = selectedCode.toString(),
+        reversed = descending,
+        onSelect = { onSelect(it.toInt()) },
+        onReverse = { onDescendingChange(!descending) },
+        extra = { dismiss ->
+            GlassPopupItem(
+                text = stringResource(R.string.repo_sort_more) + " ›",
+                selected = RepoSortMore.any { it.code == selectedCode },
+                onClick = { moreExpanded = !moreExpanded },
+            )
+            ExpandCollapse(visible = moreExpanded) {
+                RepoSortMore.forEach { item ->
+                    val active = item.code == selectedCode
+                    GlassPopupItem(
+                        text = if (active) {
+                            stringResource(item.labelRes) + " " + (if (descending) "↓" else "↑")
+                        } else {
+                            stringResource(item.labelRes)
+                        },
+                        selected = active,
+                        onClick = {
+                            dismiss()
+                            moreExpanded = false
+                            if (active) onDescendingChange(!descending) else onSelect(item.code)
+                        },
+                    )
+                }
+            }
+            HorizontalDivider(
+                modifier = Modifier.padding(
+                    horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                    vertical = GlassPopupDefaults.DividerPaddingVertical,
+                ),
+                thickness = GlassPopupDefaults.DividerThickness,
+            )
+            GlassPopupItem(
+                text = stringResource(R.string.repo_sort_descending),
+                selected = descending,
+                onClick = {
+                    onDescendingChange(!descending)
+                    dismiss()
+                },
+            )
+        },
+        trigger = { open ->
+            RepoIconAction(
+                icon = Icons.AutoMirrored.Rounded.Sort,
+                contentDescription = stringResource(R.string.repo_sort_cd),
+                onClick = {
+                    moreExpanded = false
+                    open()
+                },
+            )
+        },
+    )
+}
+
+@Composable
+private fun RepoIconAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    active: Boolean = false,
+    badge: Int = 0,
+) {
+    val container = if (active) {
+        MiuixTheme.colorScheme.primaryContainer
+    } else {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    }
+    val tint = if (active) {
+        MiuixTheme.colorScheme.onPrimaryContainer
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    }
+    Box(
+        modifier = Modifier
+            .size(ControlHeight.min)
+            .clip(xpShape(Radius.control))
+            .background(container)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(IconSize.medium),
+            tint = tint,
+        )
+        if (badge > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = Space.xxs, end = Space.xxs)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badge.coerceAtMost(99).toString(),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepoActiveFilterChip(text: String, onRemove: () -> Unit) {
+    XpChip(text = "$text ×", selected = true, onClick = onRemove)
+}
+
+@Composable
+private fun repoStatusLabel(code: Int): String = when (code) {
+    0 -> stringResource(R.string.repo_state_installed)
+    1 -> stringResource(R.string.repo_state_update_available)
+    2 -> stringResource(R.string.repo_state_downloaded)
+    3 -> stringResource(R.string.repo_state_not_installed)
+    else -> ""
+}
+
+@Composable
+private fun AuthorPickerDialog(
+    authors: List<String>,
+    selected: String?,
+    onDismiss: () -> Unit,
+    onPick: (String?) -> Unit,
+) {
+    XPatchDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.repo_filter_author),
+        actions = listOf(DialogAction(stringResource(R.string.action_cancel), onClick = onDismiss)),
+    ) {
+        LazyColumn(Modifier.fillMaxWidth().height(adaptiveDialogListHeight())) {
+            item(key = "__all") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = RowMetrics.compact)
+                        .clickable { onPick(null) }
+                        .padding(horizontal = Space.s, vertical = Space.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.repo_filter_author_any),
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (selected == null) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                        fontWeight = if (selected == null) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+            items(authors, key = { it }) { author ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = RowMetrics.compact)
+                        .clickable { onPick(author) }
+                        .padding(horizontal = Space.s, vertical = Space.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        author,
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (author == selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                        fontWeight = if (author == selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
                 }
             }
         }
@@ -621,19 +831,24 @@ internal fun RepoModuleRow(
     onAction: (Offset) -> Unit,
     onAuthor: (() -> Unit)? = null,
 ) {
+    val updateAvailable = installedVersion != null && ModuleUpdate.isUpdate(
+        module.version,
+        module.versionCode,
+        installedVersion,
+        installedVersionCode,
+    )
     val state = when {
-        downloadTask != null -> ""
-        installedVersion != null && !ModuleUpdate.isUpdate(
-            module.version,
-            module.versionCode,
-            installedVersion,
-            installedVersionCode,
-        ) -> stringResource(R.string.repo_state_installed)
+        downloadTask != null || updateAvailable -> ""
+        installedVersion != null -> stringResource(R.string.repo_state_installed)
         cached -> stringResource(R.string.repo_state_downloaded)
-        installedVersion != null -> stringResource(R.string.repo_state_update_available)
         else -> ""
     }
-    val updateAvailable = state == stringResource(R.string.repo_state_update_available)
+    val actionLabel = when {
+        updateAvailable -> R.string.repo_action_update
+        installedVersion != null -> null
+        cached -> R.string.repo_action_install
+        else -> R.string.repo_action_download
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -650,48 +865,35 @@ internal fun RepoModuleRow(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(Space.s))
-                XpTag(
-                    text = formatVersion(module.version),
+                Text(
+                    formatVersion(module.version),
+                    style = MiuixTheme.textStyles.footnote2.tabularNumbers(),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    container = MiuixTheme.colorScheme.surfaceContainerHigh,
+                    maxLines = 1,
+                    softWrap = false,
                 )
-                if (state.isNotBlank()) {
-                    Spacer(Modifier.width(Space.xs))
-                    XpTag(
-                        text = state,
-                        color = if (updateAvailable) {
-                            MiuixTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        },
-                        container = if (updateAvailable) {
-                            MiuixTheme.colorScheme.primaryContainer.copy(alpha = Alpha.containerSoft)
-                        } else {
-                            MiuixTheme.colorScheme.surfaceContainerHigh
-                        },
-                    )
-                }
             }
-            Spacer(Modifier.height(Space.xxs))
-            Text(
-                module.packageName,
-                style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+            val summary = module.summary.ifBlank { module.packageName }
+            if (summary.isNotBlank()) {
+                Spacer(Modifier.height(Space.xxs))
+                Text(
+                    summary,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.height(Space.xxs))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (module.author.isNotBlank()) {
                     Text(
                         module.author,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = if (onAuthor != null) {
-                            MiuixTheme.colorScheme.primary
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        },
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = if (onAuthor != null) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable(enabled = onAuthor != null) { onAuthor?.invoke() },
@@ -706,11 +908,26 @@ internal fun RepoModuleRow(
                 }
                 if (module.updateTime > 0L) {
                     Text(
-                        formatTime(module.updateTime),
+                        stringResource(R.string.time_days_ago, daysAgo(module.updateTime)),
                         style = MiuixTheme.textStyles.footnote2.tabularNumbers(),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
                         softWrap = false,
+                    )
+                }
+                if (state.isNotBlank()) {
+                    if (module.author.isNotBlank() || module.updateTime > 0L) {
+                        Text(
+                            " · ",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    Text(
+                        state,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = if (updateAvailable) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
                     )
                 }
             }
@@ -718,17 +935,17 @@ internal fun RepoModuleRow(
         Spacer(Modifier.width(Space.m))
         if (downloadTask != null) {
             DownloadProgressRing(downloadTask)
-        } else {
+        } else if (actionLabel != null) {
             var buttonCenter by remember { mutableStateOf(Offset.Unspecified) }
             XpCompactButton(
-                text = stringResource(if (cached) R.string.repo_action_install else R.string.repo_action_download),
+                text = stringResource(actionLabel),
                 onClick = { onAction(buttonCenter) },
-                container = if (cached) {
+                container = if (cached && !updateAvailable) {
                     MiuixTheme.colorScheme.surfaceContainerHigh
                 } else {
                     MiuixTheme.colorScheme.primaryContainer
                 },
-                contentColor = if (cached) {
+                contentColor = if (cached && !updateAvailable) {
                     MiuixTheme.colorScheme.onSurface
                 } else {
                     MiuixTheme.colorScheme.onPrimaryContainer
@@ -761,14 +978,37 @@ private fun RepoFilterSheet(
     onPickScope: () -> Unit,
     broadSearch: Boolean,
     onBroadSearch: (Boolean) -> Unit,
+    resultCount: Int,
+    onPickAuthor: () -> Unit,
     onDismiss: () -> Unit,
     onReset: () -> Unit,
 ) {
+    var moreExpanded by remember {
+        mutableStateOf(authorFilter != null || scopeTarget != null || broadSearch)
+    }
     BottomSheet(
         onDismiss = onDismiss,
         title = stringResource(R.string.repo_filter_title),
         onReset = onReset,
     ) {
+        PanelRow(stringResource(R.string.repo_filter_status)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                listOf(0 to stringResource(R.string.repo_state_installed), 1 to stringResource(R.string.repo_state_update_available), 2 to stringResource(R.string.repo_state_downloaded), 3 to stringResource(R.string.repo_state_not_installed)).forEach { (code, label) ->
+                    XpChip(
+                        text = label,
+                        selected = code in statuses,
+                        onClick = {
+                            onStatuses(if (code in statuses) statuses - code else statuses + code)
+                        },
+                        selectedContainer = MiuixTheme.colorScheme.tertiaryContainer,
+                        selectedContent = MiuixTheme.colorScheme.onTertiaryContainer,
+                    )
+                }
+            }
+        }
         PanelRow(stringResource(R.string.repo_filter_framework_support)) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
@@ -808,86 +1048,107 @@ private fun RepoFilterSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) { index -> onRecentDays(listOf(0, 7, 30)[index]) }
         }
-        PanelRow(stringResource(R.string.repo_filter_install_state)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Space.s),
-                verticalArrangement = Arrangement.spacedBy(Space.xs),
-            ) {
-                listOf(0 to stringResource(R.string.repo_state_installed), 1 to stringResource(R.string.repo_state_update_available), 2 to stringResource(R.string.repo_state_downloaded), 3 to stringResource(R.string.repo_state_not_installed)).forEach { (code, label) ->
-                    XpChip(
-                        text = label,
-                        selected = code in statuses,
-                        onClick = {
-                            onStatuses(if (code in statuses) statuses - code else statuses + code)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { moreExpanded = !moreExpanded }
+                .padding(top = Space.m, bottom = Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.repo_filter_more),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.weight(1f),
+            )
+            ExpandChevron(
+                expanded = moreExpanded,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        ExpandCollapse(visible = moreExpanded) {
+            PanelRow(stringResource(R.string.repo_filter_scope)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        scopeTarget?.let { scopeLabel(it) } ?: stringResource(R.string.logspanel_nothing_selected),
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (scopeTarget != null) {
+                            MiuixTheme.colorScheme.onSurface
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
                         },
-                        selectedContainer = MiuixTheme.colorScheme.tertiaryContainer,
-                        selectedContent = MiuixTheme.colorScheme.onTertiaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (scopeTarget != null) {
+                        MiuixTextButton(
+                            text = stringResource(R.string.repo_filter_clear),
+                            onClick = { onClearScope() },
+                            colors = ButtonDefaults.textButtonColors(
+                                color = Color.Transparent,
+                                textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            ),
+                            textStyle = MiuixTheme.textStyles.footnote1,
+                        )
+                    }
+                    XpCompactButton(text = stringResource(R.string.repo_filter_pick_app), onClick = onPickScope)
                 }
             }
-        }
-        PanelRow(stringResource(R.string.repo_filter_scope)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            PanelRow(stringResource(R.string.repo_filter_author)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        authorFilter ?: stringResource(R.string.repo_filter_author_any),
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (authorFilter != null) {
+                            MiuixTheme.colorScheme.onSurface
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (authorFilter != null) {
+                        MiuixTextButton(
+                            text = stringResource(R.string.repo_filter_clear),
+                            onClick = { onClearAuthor() },
+                            colors = ButtonDefaults.textButtonColors(
+                                color = Color.Transparent,
+                                textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            ),
+                            textStyle = MiuixTheme.textStyles.footnote1,
+                        )
+                    }
+                    XpCompactButton(text = stringResource(R.string.logspanel_select), onClick = onPickAuthor)
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = Space.m),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    scopeTarget?.let { scopeLabel(it) } ?: stringResource(R.string.logspanel_nothing_selected),
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (scopeTarget != null) {
-                        MiuixTheme.colorScheme.onSurface
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    stringResource(R.string.repo_filter_readme),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.weight(1f),
                 )
-                if (scopeTarget != null) {
-                    MiuixTextButton(
-                        text = stringResource(R.string.repo_filter_clear),
-                        onClick = { onClearScope() },
-                        colors = ButtonDefaults.textButtonColors(
-                            color = Color.Transparent,
-                            textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        ),
-                        textStyle = MiuixTheme.textStyles.footnote1,
-                    )
-                }
-                XpCompactButton(text = stringResource(R.string.logspanel_select), onClick = onPickScope)
+                Switch(checked = broadSearch, onCheckedChange = onBroadSearch)
             }
         }
-        PanelRow(stringResource(R.string.repo_filter_author)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    authorFilter ?: stringResource(R.string.repo_filter_author_any),
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (authorFilter != null) {
-                        MiuixTheme.colorScheme.onSurface
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (authorFilter != null) {
-                    MiuixTextButton(
-                        text = stringResource(R.string.repo_filter_clear),
-                        onClick = { onClearAuthor() },
-                        colors = ButtonDefaults.textButtonColors(
-                            color = Color.Transparent,
-                            textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        ),
-                        textStyle = MiuixTheme.textStyles.footnote1,
-                    )
-                }
-            }
-        }
-        PanelRow(stringResource(R.string.repo_filter_search_scope)) {
-            SegmentedControl(
-                options = listOf(stringResource(R.string.repo_scope_basic), stringResource(R.string.repo_scope_with_readme)),
-                selectedIndex = if (broadSearch) 1 else 0,
-                modifier = Modifier.fillMaxWidth(),
-            ) { index -> onBroadSearch(index == 1) }
-        }
+        Spacer(Modifier.height(Space.l))
+        XpPrimaryButton(
+            text = if (resultCount == 0) {
+                stringResource(R.string.repo_filter_no_result)
+            } else {
+                stringResource(R.string.repo_filter_apply, resultCount)
+            },
+            onClick = onDismiss,
+            enabled = resultCount > 0,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -1169,7 +1430,7 @@ internal fun RepoDetailScreen(
                         }
                         val times = mutableListOf<String>()
                         if (module.createTime > 0L) times.add(stringResource(R.string.repo_time_created, formatTime(module.createTime)))
-                        if (module.updateTime > 0L) times.add(stringResource(R.string.repo_time_updated, formatTime(module.updateTime)))
+                        if (module.updateTime > 0L) times.add(stringResource(R.string.repo_time_updated, stringResource(R.string.time_days_ago, daysAgo(module.updateTime))))
                         if (times.isNotEmpty()) {
                             Spacer(Modifier.height(Space.xs))
                             Text(
@@ -1317,7 +1578,7 @@ private fun RepoVersionsSheet(
                                 },
                             )
                             val meta = mutableListOf<String>()
-                            if (version.updateTime > 0L) meta.add(formatTime(version.updateTime))
+                            if (version.updateTime > 0L) meta.add(stringResource(R.string.time_days_ago, daysAgo(version.updateTime)))
                             if (isCurrent) meta.add(stringResource(R.string.repo_current_version))
                             if (meta.isNotEmpty()) {
                                 Text(

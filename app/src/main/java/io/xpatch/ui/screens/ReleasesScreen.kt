@@ -29,6 +29,7 @@ import io.xpatch.BuildConfig
 import io.xpatch.R
 import io.xpatch.data.UpdateChecker
 import io.xpatch.ui.components.EmptyState
+import io.xpatch.ui.components.ExpandCollapse
 import io.xpatch.ui.components.GroupHeader
 import io.xpatch.ui.components.MarkdownView
 import io.xpatch.ui.components.PullRefreshBox
@@ -181,37 +182,40 @@ private fun ReleaseEntry(
             }
         }
         Spacer(Modifier.height(Space.s))
-        when {
-            release.notes.isBlank() -> MiuixText(
+        if (release.notes.isBlank()) {
+            MiuixText(
                 stringResource(R.string.releases_no_notes),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-
-            expanded -> {
-                MarkdownView(blocks)
-                MiuixTextButton(
-                    text = stringResource(R.string.logs_collapse_short),
-                    onClick = { expanded = false },
-                    textStyle = MiuixTheme.textStyles.footnote1,
-                    insideMargin = PaddingValues(horizontal = Space.s, vertical = Space.xs),
-                )
+        } else {
+            ExpandCollapse(visible = expanded) {
+                Column {
+                    MarkdownView(blocks)
+                    MiuixTextButton(
+                        text = stringResource(R.string.logs_collapse_short),
+                        onClick = { expanded = false },
+                        textStyle = MiuixTheme.textStyles.footnote1,
+                        insideMargin = PaddingValues(horizontal = Space.s, vertical = Space.xs),
+                    )
+                }
             }
-
-            else -> {
-                MiuixText(
-                    preview,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                MiuixTextButton(
-                    text = stringResource(R.string.logs_expand_full),
-                    onClick = { expanded = true },
-                    textStyle = MiuixTheme.textStyles.footnote1,
-                    insideMargin = PaddingValues(horizontal = Space.s, vertical = Space.xs),
-                )
+            ExpandCollapse(visible = !expanded) {
+                Column {
+                    MiuixText(
+                        preview,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    MiuixTextButton(
+                        text = stringResource(R.string.logs_expand_full),
+                        onClick = { expanded = true },
+                        textStyle = MiuixTheme.textStyles.footnote1,
+                        insideMargin = PaddingValues(horizontal = Space.s, vertical = Space.xs),
+                    )
+                }
             }
         }
     }

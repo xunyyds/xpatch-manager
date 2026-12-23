@@ -15,6 +15,11 @@ internal fun formatTime(millis: Long): String {
     return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(millis))
 }
 
+internal fun daysAgo(millis: Long, now: Long = System.currentTimeMillis()): Int {
+    if (millis <= 0L) return 0
+    return ((now - millis) / 86_400_000L).coerceAtLeast(0L).toInt()
+}
+
 internal fun formatDateTime(millis: Long): String {
     if (millis <= 0L) return ""
     return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(millis))

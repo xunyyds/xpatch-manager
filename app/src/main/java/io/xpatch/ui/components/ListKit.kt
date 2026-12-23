@@ -1,8 +1,5 @@
 package io.xpatch.ui.components
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
@@ -53,25 +49,6 @@ fun SortMenu(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun StickySearchBar(
-    background: Color,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    title: (@Composable () -> Unit)? = null,
-) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(background),
-    ) {
-        if (title != null) title()
-        SearchField(query, onQueryChange, placeholder)
     }
 }
 

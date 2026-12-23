@@ -41,6 +41,8 @@ import io.xpatch.data.CrashReport
 import io.xpatch.data.RuntimeLogStore
 import io.xpatch.ui.components.BottomSheet
 import io.xpatch.ui.components.DialogAction
+import io.xpatch.ui.components.ExpandChevron
+import io.xpatch.ui.components.ExpandCollapse
 import io.xpatch.ui.components.LocalSheetDismiss
 import io.xpatch.ui.components.SegmentedControl
 import io.xpatch.ui.components.XPatchDialog
@@ -626,14 +628,14 @@ private fun ClearSection(
                 onClick = onToggleExpand,
                 enabled = enabled,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                ExpandChevron(
+                    expanded = expanded,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     contentDescription = stringResource(if (expanded) R.string.config_collapse else R.string.config_expand),
-                    modifier = Modifier.rotate(if (expanded) 90f else 0f),
                 )
             }
         }
-        if (expanded && enabled) {
+        ExpandCollapse(visible = expanded && enabled) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s).padding(bottom = Space.s),
                 verticalArrangement = Arrangement.spacedBy(Space.s),

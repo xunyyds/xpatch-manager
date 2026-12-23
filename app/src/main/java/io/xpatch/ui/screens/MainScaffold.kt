@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -36,12 +38,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -118,6 +122,7 @@ import io.xpatch.ui.components.LocalGlassMenuHost
 import io.xpatch.ui.components.PatchProgress
 import io.xpatch.ui.components.PatchProgressDialog
 import io.xpatch.ui.components.RestartListRows
+import io.xpatch.ui.components.SearchField
 import io.xpatch.ui.components.UserTargetDialog
 import io.xpatch.ui.components.UserTargetRows
 import io.xpatch.ui.components.XPatchDialog
@@ -165,13 +170,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButtonDefaults
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.glass
@@ -180,6 +188,7 @@ import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassShadows
@@ -271,12 +280,15 @@ fun MainScaffold(
         }
     }
     var query by remember { mutableStateOf("") }
+    var repoSearchQuery by remember { mutableStateOf("") }
+    var apkBrowserQuery by remember { mutableStateOf("") }
     var pickerQuery by remember { mutableStateOf("") }
     var scopeQuery by remember { mutableStateOf("") }
     var scopeSort by remember { mutableIntStateOf(0) }
     var scopeReversed by remember { mutableStateOf(false) }
     val includeSystem = catalogState.includeSystem
     var addMenuBounds by remember { mutableStateOf(Rect.Zero) }
+    var repoMenuBounds by remember { mutableStateOf(Rect.Zero) }
     val patchState by patchCenter.state.collectAsState()
     val busyText = patchState.busyText
     val patchRunning = patchState.running
@@ -971,6 +983,9 @@ fun MainScaffold(
                 loadRuntimeLogs(logsUser)
             }
         }
+        if (nav.tab == Tab.Modules && (repoModules.isEmpty() || repoCenter.isCheckDue())) {
+            repoCenter.checkForUpdates()
+        }
     }
 
     BackHandler(enabled = nav.canBack) { nav.back() }
@@ -994,6 +1009,7 @@ fun MainScaffold(
         is Page.AppScope -> current.app.label
         is Page.ModuleDetail -> current.module.label
         is Page.Repo -> stringResource(R.string.page_repo_title)
+        is Page.ModuleUpdates -> stringResource(R.string.module_updates_page_title)
         is Page.RepoDownloads -> stringResource(R.string.page_downloads_title)
         is Page.OnlineDownloads -> stringResource(R.string.page_downloads_title)
         is Page.RepoDetail -> current.module.name
@@ -1015,6 +1031,9 @@ fun MainScaffold(
     }
     val miuixBehavior = MiuixScrollBehavior(state = topBarState)
     val scrollConnection = miuixBehavior.nestedScrollConnection
+    val topBarActionsFloating = remember(topBarState) {
+        derivedStateOf { topBarState.contentOffset < -1f || topBarState.overscrollOffset < -1f }
+    }
     val liquidBottomBar = settings.bottomBarStyle == SettingsStore.BOTTOM_BAR_LIQUID
     val contentBackdrop = if (liquidBottomBar) {
         rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
@@ -1158,6 +1177,9 @@ fun MainScaffold(
         value = withContext(Dispatchers.IO) {
             buildRepoSnapshot(context, repoStore, repoModules, patchedApps)
         }
+    }
+    val repoUpdateSummary = remember(repoModules, repoSnapshot.value) {
+        ModuleUpdate.summarizeUpdates(repoModules, repoSnapshot.value)
     }
 
     LaunchedEffect(onlineTaskRequest) {
@@ -1614,6 +1636,7 @@ fun MainScaffold(
                 expandable = !(nav.page is Page.Home && nav.tab == Tab.Logs),
                 scrollBehavior = miuixBehavior,
                 progressiveBlur = glassBackdrop != null,
+                backgroundAlpha = { topBarState.overlappedFraction.coerceIn(0f, 1f) },
                 backdrop = glassBackdrop,
                 style = GlassDefaults.style(LocalXpDark.current),
                 navigationIcon = {
@@ -1639,12 +1662,163 @@ fun MainScaffold(
                             )
                         }
                     }
+                    if (nav.page is Page.Home && nav.tab == Tab.Modules) {
+                        GlassIconButton(onClick = { nav.navigate(Page.Repo) }) {
+                            MiuixIcon(
+                                imageVector = MiuixIcons.Symbol.Store.toImageVector(),
+                                contentDescription = context.getString(R.string.page_repo_title),
+                                modifier = Modifier.size(IconSize.large),
+                                tint = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                     if (nav.page is Page.Repo) {
-                        DownloadAction(
-                            progress = moduleDownloadPercent,
-                            badge = repoSnapshot.value.badge,
-                            modifier = flight?.receiver ?: Modifier,
-                            onClick = { nav.navigate(Page.RepoDownloads) },
+                        val actionBarAlpha by animateFloatAsState(
+                            targetValue = if (topBarActionsFloating.value) 1f else 0f,
+                            animationSpec = GlassMotion.topBarButtonFloat(),
+                            label = "topBarActionsAlpha",
+                        )
+                        GlassFloatingToolbar(
+                            backdrop = glassBackdrop,
+                            surfaceAlpha = actionBarAlpha,
+                            cornerRadius = ControlHeight.min / 2,
+                            outSidePadding = PaddingValues(0.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                DownloadAction(
+                                    progress = moduleDownloadPercent,
+                                    badge = repoUpdateSummary.count,
+                                    modifier = flight?.receiver ?: Modifier,
+                                    onClick = { nav.navigate(Page.RepoDownloads) },
+                                )
+                                Box(Modifier.glassMenuAnchor { repoMenuBounds = it }) {
+                                    IconButton(onClick = {
+                                        glassMenu.show(repoMenuBounds) {
+                                            GlassPopupItem(
+                                                text = stringResource(R.string.module_updates_page_title),
+                                                onClick = {
+                                                    glassMenu.dismiss()
+                                                    nav.navigate(Page.ModuleUpdates)
+                                                },
+                                            )
+                                            GlassPopupItem(
+                                                text = stringResource(R.string.module_updates_recheck),
+                                                onClick = {
+                                                    glassMenu.dismiss()
+                                                    scope.launch { repoCenter.checkForUpdates() }
+                                                },
+                                            )
+                                        }
+                                    }) {
+                                        MiuixIcon(
+                                            imageVector = Icons.Rounded.MoreVert,
+                                            contentDescription = context.getString(R.string.logs_more_actions_cd),
+                                            modifier = Modifier.size(IconSize.large),
+                                            tint = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (nav.page is Page.ModuleUpdates) {
+                        val actionBarAlpha by animateFloatAsState(
+                            targetValue = if (topBarActionsFloating.value) 1f else 0f,
+                            animationSpec = GlassMotion.topBarButtonFloat(),
+                            label = "topBarActionsAlpha",
+                        )
+                        GlassFloatingToolbar(
+                            backdrop = glassBackdrop,
+                            surfaceAlpha = actionBarAlpha,
+                            cornerRadius = ControlHeight.min / 2,
+                            outSidePadding = PaddingValues(0.dp),
+                        ) {
+                            Box(Modifier.glassMenuAnchor { repoMenuBounds = it }) {
+                                IconButton(onClick = {
+                                    glassMenu.show(repoMenuBounds) {
+                                        GlassPopupItem(
+                                            text = stringResource(R.string.module_updates_recheck),
+                                            onClick = {
+                                                glassMenu.dismiss()
+                                                scope.launch { repoCenter.checkForUpdates() }
+                                            },
+                                        )
+                                        GlassPopupItem(
+                                            text = stringResource(R.string.page_repo_title),
+                                            onClick = {
+                                                glassMenu.dismiss()
+                                                nav.navigate(Page.Repo)
+                                            },
+                                        )
+                                    }
+                                }) {
+                                    MiuixIcon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = context.getString(R.string.logs_more_actions_cd),
+                                        modifier = Modifier.size(IconSize.large),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                bottomContent = {
+                    val searchPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    when {
+                        nav.page is Page.Home && nav.tab == Tab.Modules -> SearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = stringResource(R.string.scope_search_placeholder),
+                            outsidePadding = searchPadding,
+                            backdrop = glassBackdrop,
+                        )
+                        nav.page is Page.Home && nav.tab == Tab.Logs -> SearchField(
+                            value = if (logsState.tab == LogsTab.Runtime) logsState.query else logsState.crashQuery,
+                            onValueChange = {
+                                if (logsState.tab == LogsTab.Runtime) {
+                                    logsState.query = it
+                                } else {
+                                    logsState.crashQuery = it
+                                }
+                            },
+                            placeholder = stringResource(
+                                if (logsState.tab == LogsTab.Runtime) {
+                                    R.string.logs_search_placeholder
+                                } else {
+                                    R.string.logs_search_crash_placeholder
+                                },
+                            ),
+                            outsidePadding = searchPadding,
+                            backdrop = glassBackdrop,
+                        )
+                        nav.page is Page.Picker -> SearchField(
+                            value = pickerQuery,
+                            onValueChange = { pickerQuery = it },
+                            placeholder = stringResource(R.string.repo_search_app_placeholder),
+                            outsidePadding = searchPadding,
+                            backdrop = glassBackdrop,
+                        )
+                        nav.page is Page.FileBrowser -> SearchField(
+                            value = apkBrowserQuery,
+                            onValueChange = { apkBrowserQuery = it },
+                            placeholder = stringResource(R.string.apk_browser_search_placeholder),
+                            outsidePadding = searchPadding,
+                            backdrop = glassBackdrop,
+                        )
+                        nav.page is Page.LogModule -> SearchField(
+                            value = logDetailState.query,
+                            onValueChange = { logDetailState.query = it },
+                            placeholder = stringResource(R.string.logs_search_placeholder),
+                            outsidePadding = searchPadding,
+                            backdrop = glassBackdrop,
+                        )
+                        nav.page is Page.Repo -> SearchField(
+                            value = repoSearchQuery,
+                            onValueChange = { repoSearchQuery = it },
+                            placeholder = stringResource(R.string.repo_search_placeholder),
+                            outsidePadding = searchPadding,
+                            backdrop = glassBackdrop,
                         )
                     }
                 },
@@ -1653,7 +1827,7 @@ fun MainScaffold(
         floatingActionButton = {
             if (showAddButton) {
                 Box(Modifier.glassMenuAnchor { addMenuBounds = it }) {
-                    GlassAddButton(
+                    GlassPillButton(
                         onClick = {
                             glassMenu.show(addMenuBounds) {
                                 GlassPopupItem(
@@ -1822,7 +1996,6 @@ fun MainScaffold(
                     Tab.Modules -> ModulesScreen(
                         modules = modulesForUser,
                         query = query,
-                        onQueryChange = { query = it },
                         onOpen = { nav.navigate(Page.ModuleScope(it)) },
                         refreshing = modulesRefreshing,
                         onRefresh = {
@@ -1981,6 +2154,8 @@ fun MainScaffold(
                     readmeText = { pkg -> repoStore.readmeText(pkg) },
                     downloadTaskIds = repoState.downloadTaskIds,
                     downloadTask = { id -> downloadTasks[id] },
+                    query = repoSearchQuery,
+                    onQueryChange = { repoSearchQuery = it },
                     onRefresh = {
                         scope.launch {
                             repoCenter.setBusy(true)
@@ -1997,6 +2172,32 @@ fun MainScaffold(
                         nav.navigate(Page.RepoDetail(module))
                     },
                     onAction = { module, start -> downloadModule(module, start = start) },
+                )
+
+                is Page.ModuleUpdates -> ModuleUpdatesScreen(
+                    modules = repoModules,
+                    snapshot = repoSnapshot.value,
+                    checking = repoState.checking,
+                    checkFailed = repoState.checkFailed,
+                    lastCheckedAt = repoState.lastCheckedAt,
+                    downloadTaskIds = repoState.downloadTaskIds,
+                    downloadTask = { id -> downloadTasks[id] },
+                    onRecheck = { scope.launch { repoCenter.checkForUpdates() } },
+                    onUpdate = { item ->
+                        val file = repoStore.cachedApk(item.module)
+                        if (file != null) {
+                            installModuleFile(item.module.name, file, item.module.packageName)
+                        } else {
+                            downloadModule(item.module)
+                        }
+                    },
+                    onInstall = { item ->
+                        repoStore.cachedApk(item.module)?.let { file ->
+                            installModuleFile(item.module.name, file, item.module.packageName)
+                        }
+                    },
+                    onOpenDetail = { module -> nav.navigate(Page.RepoDetail(module)) },
+                    onOpenRepo = { nav.navigate(Page.Repo) },
                 )
 
                 is Page.RepoDownloads -> DownloadsScreen(
@@ -2119,7 +2320,6 @@ fun MainScaffold(
                 is Page.Picker -> PickerScreen(
                     apps = catalogState.patchableApps,
                     query = pickerQuery,
-                    onQueryChange = { pickerQuery = it },
                     onPick = { nav.navigate(Page.Config(PatchTarget.Installed(it))) },
                     includeSystem = includeSystem,
                     onToggleSystem = { catalogCenter.setIncludeSystem(it) },
@@ -2127,6 +2327,8 @@ fun MainScaffold(
                 )
 
                 is Page.FileBrowser -> ApkFileBrowserScreen(
+                    query = apkBrowserQuery,
+                    onQueryChange = { apkBrowserQuery = it },
                     onPick = { file -> openApkStream { file.inputStream() } },
                 )
 
@@ -3149,7 +3351,7 @@ private fun DownloadAction(
     onClick: () -> Unit,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        GlassIconButton(onClick = onClick) {
+        IconButton(onClick = onClick) {
             MiuixIcon(
                 imageVector = Icons.Rounded.Download,
                 contentDescription = stringResource(R.string.page_downloads_title),
@@ -3177,7 +3379,7 @@ private fun DownloadAction(
 }
 
 @Composable
-private fun GlassAddButton(
+internal fun GlassPillButton(
     onClick: () -> Unit,
     backdrop: LayerBackdrop?,
     content: @Composable RowScope.() -> Unit,

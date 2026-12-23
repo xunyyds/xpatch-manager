@@ -44,7 +44,6 @@ import io.xpatch.ui.components.EntryRow
 import io.xpatch.ui.components.GroupHeader
 import io.xpatch.ui.components.SortMenu
 import io.xpatch.ui.components.SortOption
-import io.xpatch.ui.components.StickySearchBar
 import io.xpatch.ui.components.TrailingText
 import io.xpatch.ui.format.formatTime
 import io.xpatch.ui.format.readableSize
@@ -72,7 +71,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun PickerScreen(
     apps: List<AppInfo>,
     query: String,
-    onQueryChange: (String) -> Unit,
     onPick: (AppInfo) -> Unit,
     includeSystem: Boolean,
     onToggleSystem: (Boolean) -> Unit,
@@ -139,9 +137,18 @@ internal fun PickerScreen(
 
     val sortLabel = (options.firstOrNull { it.id == sortId }?.label ?: stringResource(R.string.repo_sort_cd)) + if (reversed) " ↓" else " ↑"
 
-    Column(Modifier.fillMaxSize().padding(top = LocalTopBarPadding.current)) {
-        StickySearchBar(background, query, onQueryChange, stringResource(R.string.repo_search_app_placeholder))
-        Row(
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = LocalTopBarPadding.current + Space.xs,
+                bottom = rememberListBottomPadding(false),
+                end = if (letterHeaders.isNotEmpty()) Space.xl else 0.dp,
+            ),
+        ) {
+            item(key = "picker-summary") {
+                Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PagePad.content, vertical = Space.xs),
@@ -213,16 +220,9 @@ internal fun PickerScreen(
                     }
                 },
             )
-        }
-        Box(Modifier.weight(1f)) {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(
-                    bottom = rememberListBottomPadding(false),
-                    end = if (letterHeaders.isNotEmpty()) Space.xl else 0.dp,
-                ),
-            ) {
-                if (loading && ordered.isEmpty()) {
+                }
+            }
+            if (loading && ordered.isEmpty()) {
                     item { GroupHeader(stringResource(R.string.home_please_wait)) }
                     item {
                         MiuixCard(
@@ -296,7 +296,6 @@ internal fun PickerScreen(
                 }
             }
         }
-    }
 }
 
 @Composable

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -45,6 +46,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -63,10 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.xpatch.ui.theme.Alpha
 import io.xpatch.ui.theme.AnimationQuality
-import io.xpatch.ui.theme.ControlHeight
 import io.xpatch.ui.theme.IconSize
 import io.xpatch.ui.theme.ListMetrics
 import io.xpatch.ui.theme.LocalAnimationQuality
+import io.xpatch.ui.theme.LocalXpDark
 import io.xpatch.ui.theme.PagePad
 import io.xpatch.ui.theme.Radius
 import io.xpatch.ui.theme.RowMetrics
@@ -75,10 +78,13 @@ import io.xpatch.ui.theme.xpShape
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
+import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val iconCache = Collections.synchronizedMap(WeakHashMap<Drawable, MutableMap<Int, ImageBitmap>>())
@@ -218,54 +224,64 @@ fun SearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     outsidePadding: PaddingValues = PaddingValues(horizontal = PagePad.gutter, vertical = Space.xs),
+    backdrop: Backdrop? = null,
 ) {
-    val container = MiuixTheme.colorScheme.surfaceContainerHigh
-    val hint = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val accent = MiuixTheme.colorScheme.primary
+    val primary = MiuixTheme.colorScheme.primary
     val textColor = MiuixTheme.colorScheme.onSurface
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(outsidePadding)
-            .height(ControlHeight.search)
-            .clip(xpShape(Radius.card))
-            .background(container)
-            .padding(start = PagePad.content, end = Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
+    val hint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val focusRequester = remember { FocusRequester() }
+    val shape = RoundedCornerShape(20.dp)
+    GlassFloatingToolbar(
+        modifier = modifier.fillMaxWidth().padding(outsidePadding),
+        backdrop = backdrop,
+        cornerRadius = 20.dp,
+        outSidePadding = PaddingValues(0.dp),
+        style = GlassDefaults.style(LocalXpDark.current),
+        shadow = null,
     ) {
-        MiuixIcon(
-            Icons.Rounded.Search,
-            contentDescription = null,
-            modifier = Modifier.size(IconSize.medium),
-            tint = hint,
-        )
-        Spacer(Modifier.width(Space.s))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) {
-                MiuixText(
-                    placeholder,
-                    style = MiuixTheme.textStyles.body2,
-                    color = hint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(shape)
+                .clickable { focusRequester.requestFocus() }
+                .padding(start = PagePad.content, end = Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MiuixIcon(
+                Icons.Rounded.Search,
+                contentDescription = null,
+                modifier = Modifier.size(IconSize.medium),
+                tint = hint,
+            )
+            Spacer(Modifier.width(Space.s))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    MiuixText(
+                        placeholder,
+                        style = MiuixTheme.textStyles.body2,
+                        color = hint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    state = rememberSyncedTextFieldState(value, onValueChange),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    textStyle = MiuixTheme.textStyles.body2.copy(color = textColor),
+                    cursorBrush = SolidColor(primary),
                 )
             }
-            BasicTextField(
-                state = rememberSyncedTextFieldState(value, onValueChange),
-                modifier = Modifier.fillMaxWidth(),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = MiuixTheme.textStyles.body2.copy(color = textColor),
-                cursorBrush = SolidColor(accent),
-            )
-        }
-        if (value.isNotEmpty()) {
-            IconButton(onClick = { onValueChange("") }) {
-                MiuixIcon(
-                    Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.common_clear),
-                    modifier = Modifier.size(IconSize.small),
-                    tint = hint,
-                )
+            if (value.isNotEmpty()) {
+                IconButton(onClick = { onValueChange("") }) {
+                    MiuixIcon(
+                        Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.common_clear),
+                        modifier = Modifier.size(IconSize.small),
+                        tint = hint,
+                    )
+                }
             }
         }
     }
