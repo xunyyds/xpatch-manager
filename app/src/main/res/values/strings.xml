@@ -1402,6 +1402,9 @@
     <string name="repo_error_http">请求失败：HTTP %1$d</string>
     <string name="runtime_log_shell_delete_failed">shell 删除失败</string>
     <string name="runtime_log_list_dir_failed">无法列出目录</string>
+    <string name="runtime_log_access_denied">没有权限读取日志路径</string>
+    <string name="runtime_log_attributes_failed">无法读取日志路径属性</string>
+    <string name="runtime_log_read_failed">无法读取日志文件</string>
     <string name="shell_file_read_failed">读取文件失败: %1$s</string>
     <string name="shell_dexopt_blocked_multi_user">Dexopt 只能作用于全部用户，分身视图下不可用</string>
     <string name="patch_history_write_failed">无法写入打包历史</string>

@@ -1402,6 +1402,9 @@ Not installed: %1$s</string>
     <string name="repo_error_http">Request failed: HTTP %1$d</string>
     <string name="runtime_log_shell_delete_failed">Shell deletion failed</string>
     <string name="runtime_log_list_dir_failed">Unable to list directory</string>
+    <string name="runtime_log_access_denied">Permission denied when reading the log path</string>
+    <string name="runtime_log_attributes_failed">Unable to read log path attributes</string>
+    <string name="runtime_log_read_failed">Unable to read log file</string>
     <string name="shell_file_read_failed">Failed to read file: %1$s</string>
     <string name="shell_dexopt_blocked_multi_user">Dexopt can only target all users and is unavailable in clone views</string>
     <string name="patch_history_write_failed">Unable to write packaging history</string>

@@ -11,10 +11,16 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.nio.file.AccessDeniedException
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,7 +40,7 @@ class RuntimeLogStore(
     val isCurrentUser: Boolean get() = userId == UserDirectory.currentUserId()
 
     private val externalRoot: String
-        get() = if (isCurrentUser) DATA_PATH else "/storage/emulated/$userId/Android/data"
+        get() = dataRoot().absolutePath
 
     enum class LogSourceKind {
         EXTERNAL,
@@ -85,7 +91,7 @@ class RuntimeLogStore(
         val target: String,
         val module: String,
         internal var cursor: Long,
-        val viaShell: Boolean = false,
+        var viaShell: Boolean = false,
         val source: LogSourceKind = LogSourceKind.EXTERNAL,
         internal val totalBytes: Long = 0L,
     ) {
@@ -157,16 +163,27 @@ class RuntimeLogStore(
         targets: Collection<String>,
         files: MutableList<FileCursor>,
         failures: MutableList<Failure>,
+        fallback: MutableSet<String>? = null,
     ) {
-        if (!isCurrentUser) return
+        if (!isCurrentUser) {
+            fallback?.addAll(targets)
+            return
+        }
+        fun collect(target: String) {
+            val start = files.size
+            val issues = mutableListOf<Failure>()
+            collectFiles(logRootFor(target), target, files, issues)
+            if (issues.isNotEmpty() || (targets.isNotEmpty() && files.size == start)) {
+                fallback?.add(target)
+            }
+            issues.forEach { addFailure(failures, it.path, it.reason) }
+        }
         if (targets.isEmpty()) {
             childrenOf(dataRoot(), failures)?.forEach { appDir ->
-                collectFiles(File(appDir, LOG_DIR), appDir.name, files, failures)
+                if (attributesOf(appDir, failures)?.isDirectory == true) collect(appDir.name)
             }
         } else {
-            targets.forEach { target ->
-                collectFiles(logRootFor(target), target, files, failures)
-            }
+            targets.distinct().forEach { collect(it) }
         }
     }
 
@@ -184,11 +201,13 @@ class RuntimeLogStore(
         val results = IoPool.map(pending) { file -> readSlice(file, budget) }
         for (result in results) {
             val file = result.item
-            if (!result.ok) {
-                addFailure(cursor.failures, file.path, reasonOf(result.error!!))
+            val slice = result.value
+            if (!result.ok || slice == null || slice.bytesRead <= 0L) {
+                file.exhausted = true
+                val reason = result.error?.let { reasonOf(it) } ?: appContext.getString(R.string.runtime_log_read_failed)
+                addFailure(cursor.failures, file.path, reason)
                 continue
             }
-            val slice = result.value ?: continue
             entries += slice.entries
             truncated = truncated || slice.headTruncated
             advance(file, slice)
@@ -450,7 +469,9 @@ class RuntimeLogStore(
         val context = currentCoroutineContext()
         if (targets.isEmpty()) {
             childrenOf(dataRoot(), failures)?.forEach { appDir ->
-                collectFiles(File(appDir, LOG_DIR), appDir.name, files, failures)
+                if (attributesOf(appDir, failures)?.isDirectory == true) {
+                    collectFiles(File(appDir, LOG_DIR), appDir.name, files, failures)
+                }
             }
         } else {
             targets.forEach { target -> collectFiles(logRootFor(target), target, files, failures) }
@@ -524,17 +545,25 @@ class RuntimeLogStore(
         files: MutableList<FileCursor>,
         failures: MutableCollection<Failure>,
     ) {
-        if (!dir.isDirectory) return
+        val root = attributesOf(dir, failures) ?: return
+        if (!root.isDirectory) {
+            addFailure(failures, dir.absolutePath, appContext.getString(R.string.runtime_log_list_dir_failed))
+            return
+        }
         childrenOf(dir, failures)?.forEach { moduleDir ->
-            if (!moduleDir.isDirectory) return@forEach
-            logFilesOf(moduleDir, failures)?.forEach { file ->
+            if (attributesOf(moduleDir, failures)?.isDirectory != true) return@forEach
+            val logs = childrenOf(moduleDir, failures) ?: return@forEach
+            for (file in logs.sortedBy { it.name }) {
+                if (!file.name.endsWith(LOG_SUFFIX)) continue
+                val attributes = attributesOf(file, failures) ?: continue
+                if (!attributes.isRegularFile) continue
                 files += FileCursor(
                     path = file.absolutePath,
                     target = target,
                     module = moduleDir.name,
-                    cursor = file.length(),
+                    cursor = attributes.size(),
                     source = LogSourceKind.EXTERNAL,
-                    totalBytes = file.length(),
+                    totalBytes = attributes.size(),
                 )
             }
         }
@@ -655,14 +684,17 @@ class RuntimeLogStore(
     ): Snapshot? = withContext(Dispatchers.IO) {
         val failures = mutableListOf<Failure>()
         val files = mutableListOf<FileCursor>()
-        collectLocalFiles(targets, files, failures)
-        if (files.isEmpty()) {
+        val fallback = linkedSetOf<String>()
+        collectLocalFiles(targets, files, failures, fallback)
+        if (targets.isEmpty() && files.isEmpty()) {
             collectExternalShellFiles(reader, targets, files)
+        } else if (fallback.isNotEmpty()) {
+            collectExternalShellFiles(reader, fallback, files)
         }
         collectPrivateShellFiles(reader, targets, files)
-        if (files.isEmpty()) return@withContext null
-        files.sortWith(compareByDescending<FileCursor> { it.path })
-        val cursor = LogCursor(files, failures, shellReader = reader)
+        if (files.isEmpty() && failures.isEmpty()) return@withContext null
+        val unique = files.distinctBy { it.path }.sortedByDescending { it.path }
+        val cursor = LogCursor(unique, failures, shellReader = reader)
         val page = readNextShellPage(reader, cursor, pageBytes, fileReader)
         Snapshot(
             entries = page.entries.sortedByDescending { it.timeMillis },
@@ -763,14 +795,34 @@ class RuntimeLogStore(
         var truncated = false
 
         for (file in pending) {
-            val slice = if (file.viaShell) {
-                runCatching { readSliceViaShell(reader, fileReader, file, budget) }
-            } else {
-                runCatching { readSlice(file, budget) }
-            }.getOrElse { error ->
-                addFailure(cursor.failures, file.path, reasonOf(error))
-                null
-            } ?: continue
+            val result = runCatching {
+                if (file.viaShell) {
+                    readSliceViaShell(reader, fileReader, file, budget)
+                } else {
+                    try {
+                        readSlice(file, budget)
+                    } catch (error: IOException) {
+                        val recovered = readSliceViaShell(reader, fileReader, file, budget)
+                        if (recovered == null || recovered.bytesRead <= 0L) throw error
+                        file.viaShell = true
+                        recovered
+                    }
+                }
+            }
+            val slice = result.getOrNull()
+            if (slice == null || slice.bytesRead <= 0L) {
+                file.exhausted = true
+                val error = result.exceptionOrNull()
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                val reason = error?.let { reasonOf(it) } ?: appContext.getString(R.string.runtime_log_read_failed)
+                addFailure(cursor.failures, file.path, reason)
+                continue
+            }
+            if (file.viaShell && file.source == LogSourceKind.EXTERNAL) {
+                val root = logRootFor(file.target).absolutePath
+                val module = File(root, file.module).absolutePath
+                cursor.failures.removeAll { it.path == root || it.path == module || it.path == file.path }
+            }
             entries += slice.entries
             truncated = truncated || slice.headTruncated
             advance(file, slice)
@@ -908,22 +960,43 @@ class RuntimeLogStore(
         if (isCurrentUser) File(Environment.getExternalStorageDirectory(), "Android/data")
         else File("/storage/emulated/$userId/Android/data")
 
-    private fun logRootFor(target: String): File = File(dataRoot(), target)
+    private fun logRootFor(target: String): File = File(File(dataRoot(), target), LOG_DIR)
 
-    private fun childrenOf(dir: File, failures: MutableCollection<Failure>): Array<File>? =
-        runCatching { dir.listFiles() ?: error(appContext.getString(R.string.runtime_log_list_dir_failed)) }.getOrElse {
-            addFailure(failures, dir.absolutePath, reasonOf(it))
-            null
+    private fun childrenOf(dir: File, failures: MutableCollection<Failure>): List<File>? =
+        inspectLogPath(dir, failures, R.string.runtime_log_list_dir_failed) {
+            Files.newDirectoryStream(dir.toPath()).use { paths -> paths.map { it.toFile() } }
         }
 
-    private fun logFilesOf(dir: File, failures: MutableCollection<Failure>): List<File>? =
-        runCatching {
-            dir.listFiles { file -> file.isFile && file.name.endsWith(LOG_SUFFIX) }
-                ?: error(appContext.getString(R.string.runtime_log_list_dir_failed))
-        }.getOrElse {
-            addFailure(failures, dir.absolutePath, reasonOf(it))
-            null
-        }?.sortedBy { it.name }
+    private fun attributesOf(file: File, failures: MutableCollection<Failure>): BasicFileAttributes? =
+        inspectLogPath(file, failures, R.string.runtime_log_attributes_failed) {
+            Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        }
+
+    private inline fun <T> inspectLogPath(
+        file: File,
+        failures: MutableCollection<Failure>,
+        operation: Int,
+        inspect: () -> T,
+    ): T? {
+        val error = try {
+            return inspect()
+        } catch (error: NoSuchFileException) {
+            if (file.name == LOG_DIR || file.name.endsWith(LOG_SUFFIX)) return null
+            error
+        } catch (error: DirectoryIteratorException) {
+            error.cause ?: error
+        } catch (error: IOException) {
+            error
+        } catch (error: SecurityException) {
+            error
+        }
+        val reason = when (error) {
+            is AccessDeniedException, is SecurityException -> appContext.getString(R.string.runtime_log_access_denied)
+            else -> appContext.getString(operation) + ": " + error.javaClass.simpleName + ": " + reasonOf(error)
+        }
+        addFailure(failures, file.absolutePath, reason)
+        return null
+    }
 
     private fun addFailure(failures: MutableCollection<Failure>, path: String, reason: String) {
         if (failures.size < MAX_FAILURES) failures += Failure(path, reason)
@@ -962,7 +1035,6 @@ class RuntimeLogStore(
 
         private const val LOG_DIR = ".logs"
         private const val LOG_SUFFIX = ".log"
-        private const val DATA_PATH = "/storage/emulated/0/Android/data"
 
         private const val PRIVATE_DATA_ROOT = "/data/data"
         private const val PRIVATE_FILES_DIR = "files"
