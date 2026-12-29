@@ -46,6 +46,7 @@
 - 资源文件不写注释；需要说明的内容写在本文件或提交信息里。
 - 新增 key 沿用所在页面的既有前缀（`home_`、`config_`、`logs_` 等）。
 - 应用内语言由 `AppLanguage` 枚举统一管理（`app/src/main/java/io/xpatch/data/AppLanguage.kt`），每种语言有 code、显示名资源与 locale。
+- 语言选择含「跟随系统」，按系统首选语言匹配 `AppLanguage`，系统语言不受支持时回退默认中文。
 - 新增语言：枚举里加一项、在 `values-<locale>/strings.xml` 补全全部 key、在 `R.string.language_*` 添加该语言的显示名。
 
 ## 译者署名

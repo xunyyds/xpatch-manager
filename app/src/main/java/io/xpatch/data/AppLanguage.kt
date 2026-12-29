@@ -2,6 +2,7 @@ package io.xpatch.data
 
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.LocaleList
 import io.xpatch.R
 import java.util.Locale
@@ -16,17 +17,23 @@ enum class AppLanguage(
     ;
 
     companion object {
+        const val SYSTEM_CODE = "system"
+
         fun fromCodeOrNull(code: String?): AppLanguage? = entries.firstOrNull { it.code == code }
 
-        fun fromCode(code: String?): AppLanguage = fromCodeOrNull(code) ?: ZH
+        fun normalizeCode(code: String?): String = fromCodeOrNull(code)?.code ?: SYSTEM_CODE
 
-        fun systemLanguage(context: Context): AppLanguage =
-            if (context.resources.configuration.locales[0].language == "en") EN else ZH
+        fun systemLanguage(): AppLanguage {
+            val language = Resources.getSystem().configuration.locales[0].language
+            return entries.firstOrNull { it.locale.language == language } ?: ZH
+        }
+
+        fun resolve(code: String?): AppLanguage = fromCodeOrNull(code) ?: systemLanguage()
 
         fun localizedContext(base: Context): Context {
             val code = base.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(SettingsStore.KEY_LANGUAGE, null)
-            val language = fromCodeOrNull(code) ?: return base
+            val language = resolve(code)
             val configuration = Configuration(base.resources.configuration)
             configuration.setLocales(LocaleList(language.locale))
             return base.createConfigurationContext(configuration)

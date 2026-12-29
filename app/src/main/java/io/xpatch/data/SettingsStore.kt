@@ -188,7 +188,7 @@ data class ManagerSettings(
     val installUsers: Set<Int> = emptySet(),
     val filePickerMode: String = SettingsStore.PICKER_MODE_SYSTEM,
     val installerPackage: String = "",
-    val languageCode: String = AppLanguage.ZH.code,
+    val languageCode: String = AppLanguage.SYSTEM_CODE,
 )
 
 class SettingsStore(context: Context) {
@@ -262,8 +262,7 @@ class SettingsStore(context: Context) {
         installerPackage = normalizedInstallerPackage(
             prefs.getString(KEY_INSTALLER_PACKAGE, "").orEmpty(),
         ),
-        languageCode = AppLanguage.fromCodeOrNull(prefs.getString(KEY_LANGUAGE, null))?.code
-            ?: AppLanguage.systemLanguage(appContext).code,
+        languageCode = AppLanguage.normalizeCode(prefs.getString(KEY_LANGUAGE, null)),
     )
 
     private fun normalizedInstallerPackage(raw: String): String {
@@ -409,7 +408,7 @@ class SettingsStore(context: Context) {
     }
 
     fun setLanguage(code: String) {
-        prefs.edit().putString(KEY_LANGUAGE, AppLanguage.fromCode(code).code).apply()
+        prefs.edit().putString(KEY_LANGUAGE, AppLanguage.normalizeCode(code)).apply()
     }
 
     fun pickerSort(): String = normalizedPickerSort(prefs.getString(KEY_PICKER_SORT, "").orEmpty())

@@ -174,8 +174,10 @@ internal fun SettingsScreen(
     val defaultInstallUsers = settings.installUsers.ifEmpty { setOf(UserDirectory.currentUserId()) }
     val installUsersNow = rememberUpdatedState(defaultInstallUsers)
     val installers = remember(context) { InstallHelper.listInstallers(context) }
-    val languageOptions = AppLanguage.entries.map { stringResource(it.labelRes) }
-    val languageSelectedIndex = AppLanguage.entries.indexOf(AppLanguage.fromCode(settings.languageCode))
+    val languageCodes = listOf(AppLanguage.SYSTEM_CODE) + AppLanguage.entries.map { it.code }
+    val languageOptions = listOf(stringResource(R.string.language_follow_system)) +
+        AppLanguage.entries.map { stringResource(it.labelRes) }
+    val languageSelectedIndex = languageCodes.indexOf(AppLanguage.normalizeCode(settings.languageCode))
 
     if (showThemeColorDialog) {
         ThemeColorDialog(
@@ -337,7 +339,7 @@ internal fun SettingsScreen(
                         options = languageOptions,
                         selectedIndex = languageSelectedIndex,
                         onSelect = { index ->
-                            onLanguageChange(AppLanguage.entries[index].code)
+                            onLanguageChange(languageCodes[index])
                         },
                     )
                     SettingItem(

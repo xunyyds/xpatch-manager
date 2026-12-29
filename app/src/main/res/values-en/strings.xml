@@ -214,6 +214,7 @@
     <string name="config_collapse">Collapse</string>
     <string name="config_package">Package</string>
     <string name="settings_language">Language</string>
+    <string name="language_follow_system">Follow system</string>
     <string name="language_chinese">Simplified Chinese</string>
     <string name="language_english">English</string>
     <string name="tab_home">Home</string>
