@@ -292,6 +292,8 @@ private fun sortModules(
 
 @Composable
 internal fun RepoPageScreen(
+    library: RepoLibraryUi?,
+    onOpenLibrary: () -> Unit,
     modules: List<RepoStore.RepoModule>,
     busy: Boolean,
     snapshot: RepoInstallSnapshot,
@@ -411,6 +413,7 @@ internal fun RepoPageScreen(
 
         if (filterSheet) {
             RepoFilterSheet(
+                library = library,
                 chip89 = chip89, onChip89 = { chip89 = it },
                 chip100 = chip100, onChip100 = { chip100 = it },
                 chipLsp = chipLsp, onChipLsp = { chipLsp = it },
@@ -456,6 +459,9 @@ internal fun RepoPageScreen(
                 state = rememberPageScrollState(),
                 contentPadding = PaddingValues(top = LocalTopBarPadding.current + Space.xs, bottom = rememberListBottomPadding(false)),
             ) {
+                item(key = "repo:library") {
+                    RepoLibraryEntry(library?.unreadCount ?: 0, onOpenLibrary)
+                }
                 item {
                     Row(
                         Modifier
@@ -961,6 +967,7 @@ internal fun RepoModuleRow(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RepoFilterSheet(
+    library: RepoLibraryUi?,
     chip89: Boolean,
     onChip89: (Boolean) -> Unit,
     chip100: Boolean,
@@ -1068,19 +1075,21 @@ private fun RepoFilterSheet(
         }
         ExpandCollapse(visible = moreExpanded) {
             PanelRow(stringResource(R.string.repo_filter_scope)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        scopeTarget?.let { scopeLabel(it) } ?: stringResource(R.string.logspanel_nothing_selected),
-                        style = MiuixTheme.textStyles.body2,
-                        color = if (scopeTarget != null) {
-                            MiuixTheme.colorScheme.onSurface
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                if (scopeTarget != null) {
+                    val label = rememberRepoScopeName(scopeTarget)
+                    Text(label, style = MiuixTheme.textStyles.body2)
+                    if (label != scopeTarget) {
+                        Text(
+                            scopeTarget,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
                     if (scopeTarget != null) {
                         MiuixTextButton(
                             text = stringResource(R.string.repo_filter_clear),
@@ -1093,6 +1102,12 @@ private fun RepoFilterSheet(
                         )
                     }
                     XpCompactButton(text = stringResource(R.string.repo_filter_pick_app), onClick = onPickScope)
+                }
+                if (library != null && scopeTarget != null) {
+                    Spacer(Modifier.height(Space.s))
+                    RepoScopeSubscription(library.isScopeSubscribed(scopeTarget)) {
+                        library.onScopeSubscribe(scopeTarget, it)
+                    }
                 }
             }
             PanelRow(stringResource(R.string.repo_filter_author)) {
@@ -1329,6 +1344,7 @@ internal fun DownloadsScreen(
 
 @Composable
 internal fun RepoDetailScreen(
+    library: RepoLibraryUi?,
     module: RepoStore.RepoModule,
     installed: String?,
     installedVersionCode: Long?,
@@ -1443,6 +1459,14 @@ internal fun RepoDetailScreen(
                                 times.joinToString(" · "),
                                 style = MiuixTheme.textStyles.footnote2.tabularNumbers(),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        if (library != null) {
+                            RepoLibraryActions(
+                                favorite = library.isFavorite(module.packageName),
+                                subscribed = library.isSubscribed(module.packageName),
+                                onFavorite = { library.onFavorite(module.packageName, it) },
+                                onSubscribe = { library.onSubscribe(module.packageName, it) },
                             )
                         }
                     }

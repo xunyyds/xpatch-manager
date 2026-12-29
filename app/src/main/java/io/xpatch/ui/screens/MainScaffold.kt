@@ -114,6 +114,7 @@ import io.xpatch.patch.PatchOptions
 import io.xpatch.patch.PatchService
 import io.xpatch.patch.SilentInstaller
 import io.xpatch.ui.components.DialogAction
+import io.xpatch.ui.components.EmptyState
 import io.xpatch.ui.components.GlassBottomBar
 import io.xpatch.ui.components.GlassMenuHost
 import io.xpatch.ui.components.GlassMenuHostState
@@ -366,7 +367,8 @@ fun MainScaffold(
     }
     val crashTick = logsStateHolder.crashTick
     val repoState by repoCenter.state.collectAsState()
-    val repoModules = repoState.modules
+    val library = repoState.library
+    val repoModules = remember(repoState.catalog) { repoState.catalog.values.toList() }
     val repoBusy = repoState.busy
     val onlineState by onlineCenter.state.collectAsState()
     val onlineApp = onlineState.app
@@ -1012,10 +1014,11 @@ fun MainScaffold(
         is Page.AppScope -> current.app.label
         is Page.ModuleDetail -> current.module.label
         is Page.Repo -> stringResource(R.string.page_repo_title)
+        is Page.RepoLibrary -> stringResource(R.string.repo_library_title)
         is Page.ModuleUpdates -> stringResource(R.string.module_updates_page_title)
         is Page.RepoDownloads -> stringResource(R.string.page_downloads_title)
         is Page.OnlineDownloads -> stringResource(R.string.page_downloads_title)
-        is Page.RepoDetail -> current.module.name
+        is Page.RepoDetail -> repoState.catalog[current.module.packageName]?.name ?: current.module.name
         is Page.PatchHistory -> if (historyTab == 1) {
             stringResource(R.string.history_tab_original)
         } else {
@@ -2018,18 +2021,7 @@ fun MainScaffold(
                             nav.navigate(Page.Repo)
                             if (repoModules.isEmpty() && !repoBusy) {
                                 scope.launch {
-                                    repoCenter.setBusy(true)
-                                    repoCenter.setError(null)
-                                    runCatching { repoStore.fetch() }
-                                        .onSuccess {
-                                            repoCenter.setModules(it)
-                                            DiagLog.add(1, 22)
-                                        }
-                                        .onFailure {
-                                            repoCenter.setError(it.message ?: context.getString(R.string.msg_repo_fetch_failed))
-                                            DiagLog.add(3, 22)
-                                        }
-                                    repoCenter.setBusy(false)
+                                    DiagLog.add(if (repoCenter.checkForUpdates()) 1 else 3, 22)
                                 }
                             }
                         },
@@ -2156,7 +2148,19 @@ fun MainScaffold(
                     Tab.Settings -> renderSettings(false)
                 }
 
+                is Page.RepoLibrary -> RepoLibraryScreen(
+                    library = library,
+                    storageFailed = repoState.libraryFailed,
+                    onRetryStorage = repoCenter::loadLibrary,
+                    refreshing = repoState.checking,
+                    refreshFailed = repoState.checkFailed,
+                    onRefresh = { scope.launch { repoCenter.checkForUpdates() } },
+                    onOpenDetail = { module -> nav.navigate(Page.RepoDetail(module)) },
+                )
+
                 is Page.Repo -> RepoPageScreen(
+                    library = library,
+                    onOpenLibrary = { nav.navigate(Page.RepoLibrary) },
                     modules = repoModules,
                     busy = repoBusy,
                     snapshot = repoSnapshot.value,
@@ -2165,18 +2169,7 @@ fun MainScaffold(
                     downloadTask = { id -> downloadTasks[id] },
                     query = repoSearchQuery,
                     onQueryChange = { repoSearchQuery = it },
-                    onRefresh = {
-                        scope.launch {
-                            repoCenter.setBusy(true)
-                            repoCenter.setError(null)
-                            runCatching { repoStore.fetch() }
-                                .onSuccess { repoCenter.setModules(it) }
-                                .onFailure {
-                                    repoCenter.setError(it.message ?: context.getString(R.string.msg_repo_fetch_failed))
-                                }
-                            repoCenter.setBusy(false)
-                        }
-                    },
+                    onRefresh = { scope.launch { repoCenter.checkForUpdates() } },
                     onOpenDetail = { module ->
                         nav.navigate(Page.RepoDetail(module))
                     },
@@ -2255,48 +2248,56 @@ fun MainScaffold(
                 )
 
                 is Page.RepoDetail -> {
-                    var detailReadme by remember(current.module.packageName) { mutableStateOf<String?>(null) }
-                    var detailVersions by remember(current.module.packageName) {
-                        mutableStateOf<List<RepoStore.RemoteVersion>>(emptyList())
-                    }
-                    var versionsLoading by remember(current.module.packageName) { mutableStateOf(false) }
-                    LaunchedEffect(current.module.packageName) {
-                        detailReadme = withContext(Dispatchers.IO) {
-                            repoStore.readmeText(current.module.packageName)
+                    val module = repoState.catalog[current.module.packageName]
+                    if (module == null) {
+                        Box(Modifier.fillMaxSize().padding(top = LocalTopBarPadding.current)) {
+                            EmptyState(stringResource(R.string.repo_library_removed))
                         }
-                    }
-                    val detailSnapshot = repoSnapshot.value
-                    RepoDetailScreen(
-                        module = current.module,
-                        installed = detailSnapshot.versionNameOf(current.module.packageName),
-                        installedVersionCode = detailSnapshot.versionCodeOf(current.module.packageName),
-                        cached = detailSnapshot.isCached(current.module),
-                        busy = repoBusy,
-                        readme = detailReadme,
-                        downloadTaskIds = repoState.downloadTaskIds,
-                        downloadTask = { id -> downloadTasks[id] },
-                        versions = detailVersions,
-                        versionsLoading = versionsLoading,
-                        onLoadVersions = {
-                            if (!versionsLoading) {
-                                scope.launch {
-                                    versionsLoading = true
-                                    runCatching { repoStore.versions(current.module.packageName) }
-                                        .onSuccess { detailVersions = it }
-                                        .onFailure {
-                                            showMessage(context.getString(R.string.msg_history_versions_failed))
-                                        }
-                                    versionsLoading = false
-                                }
+                    } else {
+                        var detailReadme by remember(module) { mutableStateOf<String?>(null) }
+                        var detailVersions by remember(module) {
+                            mutableStateOf<List<RepoStore.RemoteVersion>>(emptyList())
+                        }
+                        var versionsLoading by remember(module) { mutableStateOf(false) }
+                        LaunchedEffect(module) {
+                            detailReadme = withContext(Dispatchers.IO) {
+                                repoStore.readmeText(module.packageName)
                             }
-                        },
-                        onOpenVersion = { version -> downloadModule(current.module, version) },
-                        onAction = { downloadModule(current.module) },
-                        onOpenGitHub = {
-                            val url = "https://github.com/Xposed-Modules-Repo/" + Uri.encode(current.module.packageName)
-                            runCatching { uriHandler.openUri(url) }.onFailure { showMessage(context.getString(R.string.msg_github_link_failed)) }
-                        },
-                    )
+                        }
+                        val detailSnapshot = repoSnapshot.value
+                        RepoDetailScreen(
+                            library = library,
+                            module = module,
+                            installed = detailSnapshot.versionNameOf(module.packageName),
+                            installedVersionCode = detailSnapshot.versionCodeOf(module.packageName),
+                            cached = detailSnapshot.isCached(module),
+                            busy = repoBusy,
+                            readme = detailReadme,
+                            downloadTaskIds = repoState.downloadTaskIds,
+                            downloadTask = { id -> downloadTasks[id] },
+                            versions = detailVersions,
+                            versionsLoading = versionsLoading,
+                            onLoadVersions = {
+                                if (!versionsLoading) {
+                                    scope.launch {
+                                        versionsLoading = true
+                                        runCatching { repoStore.versions(module.packageName) }
+                                            .onSuccess { detailVersions = it }
+                                            .onFailure {
+                                                showMessage(context.getString(R.string.msg_history_versions_failed))
+                                            }
+                                        versionsLoading = false
+                                    }
+                                }
+                            },
+                            onOpenVersion = { version -> downloadModule(module, version) },
+                            onAction = { downloadModule(module) },
+                            onOpenGitHub = {
+                                val url = "https://github.com/Xposed-Modules-Repo/" + Uri.encode(module.packageName)
+                                runCatching { uriHandler.openUri(url) }.onFailure { showMessage(context.getString(R.string.msg_github_link_failed)) }
+                            },
+                        )
+                    }
                 }
 
                 is Page.LogModule -> {

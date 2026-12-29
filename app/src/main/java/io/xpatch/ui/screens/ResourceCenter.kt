@@ -9,9 +9,12 @@ import io.xpatch.data.DiagLog
 import io.xpatch.data.DownloadCenter
 import io.xpatch.data.ExportStore
 import io.xpatch.data.ManagerServices
+import io.xpatch.data.ModuleWatchEngine
+import io.xpatch.data.ModuleWatchStore
 import io.xpatch.data.OnlinePackageStore
 import io.xpatch.data.PatchRecord
 import io.xpatch.data.RepoStore
+import io.xpatch.ui.util.showMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,10 +23,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+internal typealias RepoCatalog = Map<String, RepoStore.RepoModule>
+internal typealias LibraryEdit = ModuleWatchStore.(RepoCatalog) -> Unit
+
 internal data class RepoState(
-    val modules: List<RepoStore.RepoModule> = emptyList(),
+    val library: RepoLibraryUi? = null,
+    val libraryFailed: Boolean = false,
+    val catalog: RepoCatalog = emptyMap(),
     val busy: Boolean = false,
     val checking: Boolean = false,
     val checkFailed: Boolean = false,
@@ -39,17 +49,49 @@ internal class RepoCenter(
     private val _state = MutableStateFlow(RepoState(lastCheckedAt = services.repoStore.lastCheckedAt()))
     val state: StateFlow<RepoState> = _state.asStateFlow()
 
-    fun setModules(modules: List<RepoStore.RepoModule>) {
-        _state.update {
-            it.copy(
-                modules = modules,
-                lastCheckedAt = services.repoStore.lastCheckedAt(),
-                checkFailed = false,
-            )
+    private val watch = ModuleWatchStore(services.context.applicationContext)
+    private val libraryLock = Mutex()
+
+    init {
+        loadLibrary()
+    }
+
+    fun loadLibrary() {
+        viewModelScope.launch { updateLibrary() }
+    }
+
+    private fun editLibrary(edit: LibraryEdit) {
+        viewModelScope.launch { updateLibrary(edit = edit) }
+    }
+
+    private suspend fun updateLibrary(
+        refreshed: RepoCatalog? = null,
+        edit: LibraryEdit? = null,
+    ) = libraryLock.withLock {
+        if (refreshed != null) {
+            val checkedAt = services.repoStore.lastCheckedAt()
+            _state.update { it.copy(catalog = refreshed, lastCheckedAt = checkedAt, checkFailed = false) }
+        }
+        val state = _state.value
+        val catalog = state.catalog
+        try {
+            val library = withContext(Dispatchers.IO) {
+                if (refreshed != null) {
+                    watch.recordRefresh(refreshed.values.toList(), state.lastCheckedAt)
+                }
+                edit?.invoke(watch, catalog)
+                buildRepoLibrary(watch, catalog, ::editLibrary)
+            }
+            _state.update { it.copy(library = library, libraryFailed = false) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: IllegalStateException) {
+            _state.update { it.copy(libraryFailed = true) }
+            services.context.showMessage(services.context.getString(R.string.repo_library_storage_failed))
         }
     }
 
-    fun setBusy(busy: Boolean) {
+    private fun setBusy(busy: Boolean) {
         _state.update {
             it.copy(
                 busy = busy,
@@ -82,8 +124,12 @@ internal class RepoCenter(
         setBusy(true)
         setError(null)
         return try {
-            val modules = services.repoStore.fetch()
-            setModules(modules)
+            val catalog = withContext(Dispatchers.IO) { ModuleWatchEngine.dedupe(services.repoStore.fetch()) }
+            if (catalog.isEmpty()) {
+                setError(services.context.getString(R.string.msg_repo_fetch_failed))
+                return false
+            }
+            updateLibrary(refreshed = catalog)
             true
         } catch (error: CancellationException) {
             throw error

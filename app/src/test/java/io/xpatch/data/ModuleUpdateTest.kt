@@ -193,8 +193,8 @@ class ModuleUpdateTest {
             installed = mapOf(
                 "minorUp" to ("1.0.9" to 99L),
                 "minorDown" to ("1.0.10" to 1L),
-                "suffixStable" to ("2.0.0-beta", 200L),
-                "suffixBeta" to ("2.0.0", 200L),
+                "suffixStable" to ("2.0.0-beta" to 200L),
+                "suffixBeta" to ("2.0.0" to 200L),
             ),
         )
 
